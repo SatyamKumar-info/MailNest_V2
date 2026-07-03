@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+
+{% block title %}Prediction History - MailNest{% endblock %}
+
+{% block content %}
+<div class="history-header">
+    <div>
+        <h2 class="serif-font" style="font-size: 2.2rem; margin-bottom: 0.4rem;">Prediction History</h2>
+        <p>A latest-first record of classified emails.</p>
+    </div>
+
+    <form class="history-filters" method="GET" action="{{ url_for('history') }}">
+        <input
+            type="search"
+            id="history-search"
+            name="q"
+            class="form-control"
+            value="{{ keyword }}"
+            placeholder="Search email text..."
+            aria-label="Search email history"
+        >
+        <select name="filter" class="form-control" aria-label="Filter by prediction">
+            <option value="all" {% if prediction_filter == 'all' %}selected{% endif %}>All predictions</option>
+            <option value="spam" {% if prediction_filter == 'spam' %}selected{% endif %}>Spam only</option>
+            <option value="ham" {% if prediction_filter == 'ham' %}selected{% endif %}>Ham only</option>
+        </select>
+        <div style="display: flex; gap: 0.8rem; flex-wrap: nowrap; align-items: center;">
+            <button type="submit" class="btn btn-primary">Apply</button>
+            {% if records %}
+                <button type="button" class="btn btn-terracotta" onclick="clearAllHistory()" style="white-space: nowrap;">Clear All</button>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+{% if not records %}
+    <div class="card" id="empty-state" style="text-align: center; padding: 3rem 1rem;">
+        <svg viewBox="0 0 24 24" width="60" height="60" fill="var(--color-brown-light)" style="opacity: 0.3; margin-bottom: 1.2rem;">
+            <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10H7v-2h10v2zm0-3H7V8h10v2zm0 6H7v-2h10v2z"/>
+        </svg>
+        <h3 class="serif-font" style="font-size: 1.5rem; margin-bottom: 0.5rem; color: var(--color-brown-light);">No History Found</h3>
+        <p style="max-width: 340px; margin: 0 auto; font-size: 0.9rem;">No prediction records matched the current filters.</p>
+    </div>
+{% else %}
+    <div class="history-list" id="history-items-container">
+        {% for record in records %}
+            <article
+                class="history-item"
+                id="history-item-{{ record.id }}"
+                data-text="{{ record.email_text|lower }}"
+                data-prediction="{{ record.prediction }}"
+            >
+                <div class="history-content">
+                    <div class="history-meta">
+                        <span class="history-result-badge {{ record.prediction }}">{{ record.prediction }}</span>
+                        <span class="history-confidence">{{ record.confidence }}% confidence</span>
+                        <span class="history-date">{{ record.timestamp }}</span>
+                    </div>
+                    <p class="history-text-preview">{{ record.email_text }}</p>
+                </div>
+
+                <div class="history-action-panel">
+                    <button class="delete-log-btn" onclick="deleteHistoryItem('{{ record.id }}')" title="Delete history item" aria-label="Delete history item">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+                        </svg>
+                    </button>
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function deleteHistoryItem(itemId) {
+        if (!confirm("Delete this prediction history record?")) {
+            return;
+        }
+
+        fetch(`/history/delete/${itemId}`, {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const item = document.getElementById(`history-item-${itemId}`);
+                if (item) {
+                    item.remove();
+                }
+
+                if (!document.querySelector('.history-item')) {
+                    window.location.reload();
+                }
+
+                showFlashToast(data.message, 'success');
+            } else {
+                showFlashToast(data.error || "Failed to delete record.", 'error');
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            showFlashToast("An error occurred while deleting the record.", 'error');
+        });
+     }
+
+     function clearAllHistory() {
+         if (!confirm("Are you sure you want to delete all prediction history? This action cannot be undone.")) {
+             return;
+         }
+
+         fetch('/history/clear', {
+             method: 'POST',
+             headers: {
+                 'X-Requested-With': 'XMLHttpRequest'
+             }
+         })
+         .then(response => response.json())
+         .then(data => {
+             if (data.success) {
+                 showFlashToast(data.message, 'success');
+                 setTimeout(() => {
+                     window.location.reload();
+                 }, 800);
+             } else {
+                 showFlashToast(data.error || "Failed to clear history.", 'error');
+             }
+         })
+         .catch(err => {
+             console.error(err);
+             showFlashToast("An error occurred while clearing history.", 'error');
+         });
+     }
+</script>
+{% endblock %}

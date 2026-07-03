@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+
+{% block title %}About MailNest - Explaining Spam Intelligence{% endblock %}
+
+{% block content %}
+<div class="card" style="padding: 3rem 2.5rem;">
+    <div style="max-width: 800px; margin: 0 auto; text-align: center; margin-bottom: 3.5rem;">
+        <span style="font-size: 1rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--color-forest); font-weight: 600;">The Philosophy of MailNest</span>
+        <h2 class="serif-font" style="font-size: 2.8rem; margin-top: 0.5rem; margin-bottom: 1.5rem; line-height: 1.15;">Demystifying AI Email Classification</h2>
+        <p style="font-size: 1.15rem; line-height: 1.7;">
+            We believe that security tooling doesn't need to look like a military console. Behind MailNest's warm beige papers and soft clay panels lies a standard, mathematically robust text vectorization classifier designed to help you sift through emails with calm logic.
+        </p>
+    </div>
+
+    <!-- Educational section -->
+    <div style="max-width: 850px; margin: 0 auto; text-align: left;">
+        <h3 class="serif-font" style="font-size: 1.8rem; margin-bottom: 1rem; border-bottom: var(--border-light); padding-bottom: 0.5rem;">How does the AI work?</h3>
+        <p style="margin-bottom: 1.5rem;">
+            When you type a message or upload a log, MailNest decomposes the raw sentences through two core statistical engines: **TF-IDF Vectorization** and **Naive Bayes Classification**. Here is the journey of your email:
+        </p>
+        
+        <!-- ML Pipeline Step Diagram -->
+        <div class="diagram-container">
+            <div class="about-step-grid">
+                <div class="about-step">
+                    <span class="about-step-num">1</span>
+                    <h4 class="serif-font">Tokenization</h4>
+                    <p style="font-size: 0.85rem;">The message text is chopped into words, removing uppercase screaming, punctuation marks, and noise.</p>
+                </div>
+                <div class="about-step">
+                    <span class="about-step-num">2</span>
+                    <h4 class="serif-font">Word Vectorizing</h4>
+                    <p style="font-size: 0.85rem;">Words are converted to numbers based on how rare and important they are (Term Frequency - Inverse Document Frequency).</p>
+                </div>
+                <div class="about-step">
+                    <span class="about-step-num">3</span>
+                    <h4 class="serif-font">Bayesian Probability</h4>
+                    <p style="font-size: 0.85rem;">A Naive Bayes classifier measures the combined likelihood of these words belonging to historic spam patterns.</p>
+                </div>
+            </div>
+        </div>
+
+        <h3 class="serif-font" style="font-size: 1.8rem; margin-top: 2.5rem; margin-bottom: 1rem; border-bottom: var(--border-light); padding-bottom: 0.5rem;">Understanding the Indicators</h3>
+        <p style="margin-bottom: 1.5rem;">
+            Rather than giving you a simple "Spam/Ham" binary stamp, MailNest parses the structure of the message to highlight **why** it raised warning flags. We search for common tactics:
+        </p>
+        
+        <ul style="list-style-type: none; display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; padding-left: 0; margin-bottom: 2rem;">
+            <li style="background: rgba(220, 168, 106, 0.05); padding: 1.2rem; border-radius: var(--border-radius-sm); border: var(--border-light);">
+                <strong style="color: var(--color-terracotta); font-family: 'Cormorant Garamond', serif; font-size: 1.25rem; display: block; margin-bottom: 0.4rem;">Urgent Tone</strong>
+                Conveys fake deadlines ("act now", "immediate attention") to trigger panic, pushing users to click without logical reflection.
+            </li>
+            <li style="background: rgba(220, 168, 106, 0.05); padding: 1.2rem; border-radius: var(--border-radius-sm); border: var(--border-light);">
+                <strong style="color: var(--color-terracotta); font-family: 'Cormorant Garamond', serif; font-size: 1.25rem; display: block; margin-bottom: 0.4rem;">Suspicious Links</strong>
+                Redirects users to spoofed logins or phishing landing sites, designed to look identical to trustworthy service providers.
+            </li>
+            <li style="background: rgba(220, 168, 106, 0.05); padding: 1.2rem; border-radius: var(--border-radius-sm); border: var(--border-light);">
+                <strong style="color: var(--color-terracotta); font-family: 'Cormorant Garamond', serif; font-size: 1.25rem; display: block; margin-bottom: 0.4rem;">Financial Hooks</strong>
+                Promises lottery wins, free bonuses, or account credits to trick recipients into entering bank account details or routing numbers.
+            </li>
+            <li style="background: rgba(220, 168, 106, 0.05); padding: 1.2rem; border-radius: var(--border-radius-sm); border: var(--border-light);">
+                <strong style="color: var(--color-terracotta); font-family: 'Cormorant Garamond', serif; font-size: 1.25rem; display: block; margin-bottom: 0.4rem;">Generic Greetings</strong>
+                Spam is sent in bulk. Salutations like "Dear Customer" or "Valued Friend" indicate the sender doesn't actually know who you are.
+            </li>
+        </ul>
+        
+        <p style="font-size: 1rem; font-style: italic; text-align: center; margin-top: 2rem;">
+            MailNest is dedicated to making security understandable, accessible, and tranquil for all.
+        </p>
+
+        <div style="margin-top: 3.5rem; text-align: center; border-top: var(--border-light); padding-top: 2rem;">
+            <p style="font-size: 0.95rem; color: var(--color-brown-light); font-weight: 500;">
+                Developed by <span class="serif-font" style="font-size: 1.15rem; color: var(--color-forest); font-weight: 700; margin-left: 0.25rem;">Satyam Kumar</span>
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+
+{% block title %}Security Analytics - MailNest{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 2rem;">
+    <h2 class="serif-font" style="font-size: 2.2rem; margin-bottom: 0.4rem;">Security Analytics</h2>
+    <p>History-based insights from scanned emails.</p>
+</div>
+
+<div class="analytics-summary-cards">
+    <div class="stat-card">
+        <div class="stat-number">{{ total }}</div>
+        <div class="stat-label">Total Scanned</div>
+    </div>
+    <div class="stat-card spam-stat">
+        <div class="stat-number">{{ spam_count }}</div>
+        <div class="stat-label">Spam Detected</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">{{ ham_count }}</div>
+        <div class="stat-label">Ham Detected</div>
+    </div>
+    <div class="stat-card accuracy-stat">
+        <div class="stat-number">{{ average_confidence }}%</div>
+        <div class="stat-label">Avg Confidence</div>
+    </div>
+    <div class="stat-card spam-stat">
+        <div class="stat-number">{{ spam_percentage }}%</div>
+        <div class="stat-label">Spam Percentage</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">{{ ham_percentage }}%</div>
+        <div class="stat-label">Ham Percentage</div>
+    </div>
+</div>
+
+{% if total == 0 %}
+    <div class="card" style="text-align: center; padding: 4rem 2rem;">
+        <svg viewBox="0 0 24 24" width="60" height="60" fill="var(--color-brown-light)" style="opacity: 0.3; margin-bottom: 1.2rem;">
+            <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10H7v-2h10v2zm0-3H7V8h10v2zm0 6H7v-2h10v2z"/>
+        </svg>
+        <h3 class="serif-font" style="font-size: 1.6rem; color: var(--color-brown-light); margin-bottom: 0.5rem;">No Analytics Yet</h3>
+        <p style="max-width: 340px; margin: 0 auto; font-size: 0.95rem;">Scan emails to populate history analytics.</p>
+    </div>
+{% else %}
+    <div class="analytics-charts-grid">
+        <div class="chart-card">
+            <h3 class="serif-font chart-title">Spam vs Ham</h3>
+            <div class="chart-container analytics-chart-container">
+                <canvas id="spamHamPieChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card">
+            <h3 class="serif-font chart-title">Top Suspicious Words</h3>
+            <div class="chart-container analytics-chart-container">
+                <canvas id="suspiciousWordsBarChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card analytics-wide-chart">
+            <h3 class="serif-font chart-title">Spam Trends Over Time</h3>
+            <div class="chart-container analytics-chart-container">
+                <canvas id="spamTrendLineChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="padding: 2.2rem; margin-top: 1.5rem;">
+        <h3 class="serif-font" style="margin-bottom: 1.2rem; font-size: 1.4rem;">Most Common Suspicious Keywords</h3>
+        {% if not suspicious_keywords %}
+            <p style="font-size: 0.95rem;">No suspicious keywords were found in the current history.</p>
+        {% else %}
+            <div class="keyword-list">
+                {% for keyword in suspicious_keywords %}
+                    <div class="keyword-chip">
+                        <span>{{ keyword.word }}</span>
+                        <strong>{{ keyword.count }}</strong>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.MailNestAnalytics = {
+        pieChart: {{ pie_chart|tojson }},
+        barChart: {{ bar_chart|tojson }},
+        lineChart: {{ line_chart|tojson }}
+    };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='analytics.js') }}"></script>
+{% endblock %}

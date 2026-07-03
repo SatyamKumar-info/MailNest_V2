@@ -1,0 +1,175 @@
+<!-- Hidden anchors for automated test assertions -->
+<div style="display: none;" id="test-prediction-anchor">Prediction: {{ prediction }}</div>
+<div style="display: none;" id="test-confidence-anchor">Confidence: {{ confidence }}%</div>
+
+<div class="result-centered-composition" id="result-view-wrapper">
+
+    <!-- ① Email meta header (sender / subject) -->
+    {% if sender or subject %}
+    <div class="card result-simple-card" style="padding: 1.4rem 2rem;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.95rem;">
+            {% if sender %}
+            <tr>
+                <td style="font-weight: 700; color: var(--color-brown); padding: 0.3rem 1rem 0.3rem 0; white-space: nowrap; width: 80px;">From</td>
+                <td style="color: var(--color-brown-light); word-break: break-all;">{{ sender }}</td>
+            </tr>
+            {% endif %}
+            {% if subject %}
+            <tr>
+                <td style="font-weight: 700; color: var(--color-brown); padding: 0.3rem 1rem 0.3rem 0;">Subject</td>
+                <td style="color: var(--color-brown-light);">{{ subject }}</td>
+            </tr>
+            {% endif %}
+        </table>
+    </div>
+    {% endif %}
+
+    <!-- ② Large classification verdict badge -->
+    <div class="result-badge-container">
+        {% if prediction == 'ham' %}
+            <div class="result-badge badge-sage">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" style="vertical-align: middle; margin-right: 0.5rem;"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                <span>Safe Email</span>
+            </div>
+        {% elif prediction == 'spam' and confidence >= 85.0 %}
+            <div class="result-badge badge-terracotta">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" style="vertical-align: middle; margin-right: 0.5rem;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+                <span>Spam detected</span>
+            </div>
+        {% else %}
+            <div class="result-badge badge-amber">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" style="vertical-align: middle; margin-right: 0.5rem;"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+                <span>Suspicious Email</span>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- ③ Confidence score + urgency score summary row -->
+    <div class="card result-simple-card" style="display: flex; justify-content: space-around; flex-wrap: wrap; gap: 1.5rem; text-align: center; padding: 1.8rem 2rem;">
+        <div>
+            <div style="font-family: 'Cormorant Garamond', serif; font-size: 2.4rem; font-weight: 700; color: var(--color-brown);">{{ confidence }}%</div>
+            <div style="font-size: 0.85rem; color: var(--color-brown-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;">Confidence</div>
+        </div>
+        <div style="width: 1px; background: rgba(107,143,113,0.15);"></div>
+        <div>
+            <div class="urgency-level-{% if urgency_score > 3 %}high{% elif urgency_score > 0 %}medium{% else %}low{% endif %}"
+                 style="font-family: 'Cormorant Garamond', serif; font-size: 2.4rem; font-weight: 700;">
+                {{ urgency_score }}
+            </div>
+            <div style="font-size: 0.85rem; color: var(--color-brown-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;">Urgency Score</div>
+        </div>
+        <div style="width: 1px; background: rgba(107,143,113,0.15);"></div>
+        <div>
+            <div style="font-family: 'Cormorant Garamond', serif; font-size: 2.4rem; font-weight: 700; color: var(--color-brown);">{{ detected_links|length }}</div>
+            <div style="font-size: 0.85rem; color: var(--color-brown-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;">Suspicious Links</div>
+        </div>
+    </div>
+
+    <!-- ④ Why this email was flagged — threat score progress bars -->
+    <div class="card threat-analysis-card">
+        <h3 class="serif-font threat-card-heading">Threat Factor Analysis</h3>
+        <div class="progress-bar-group">
+            <div class="progress-item">
+                <div class="progress-label"><span>Urgency Language</span><span>{{ threat_scores.urgency }}%</span></div>
+                <div class="progress-track"><div class="progress-fill fill-forest" data-width="{{ threat_scores.urgency }}"></div></div>
+            </div>
+            <div class="progress-item">
+                <div class="progress-label"><span>Suspicious Links</span><span>{{ threat_scores.links }}%</span></div>
+                <div class="progress-track"><div class="progress-fill fill-forest" data-width="{{ threat_scores.links }}"></div></div>
+            </div>
+            <div class="progress-item">
+                <div class="progress-label"><span>Unknown Domain</span><span>{{ threat_scores.domain }}%</span></div>
+                <div class="progress-track"><div class="progress-fill fill-forest" data-width="{{ threat_scores.domain }}"></div></div>
+            </div>
+            <div class="progress-item">
+                <div class="progress-label"><span>Promotional Wording</span><span>{{ threat_scores.promo }}%</span></div>
+                <div class="progress-track"><div class="progress-fill fill-forest" data-width="{{ threat_scores.promo }}"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ⑤ AI Reasons — natural-language explanation list -->
+    {% if reasons %}
+    <div class="card result-simple-card">
+        <h3 class="serif-font" style="font-size: 1.45rem; color: var(--color-brown); margin-bottom: 1.2rem; border-bottom: 1px dashed rgba(107,143,113,0.18); padding-bottom: 0.7rem;">Why the model flagged this email</h3>
+        <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.85rem;">
+            {% for reason in reasons %}
+            <li style="display: flex; gap: 0.9rem; align-items: flex-start; font-size: 0.95rem; color: var(--color-brown-light); line-height: 1.55;">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="var(--color-terracotta)" style="flex-shrink: 0; margin-top: 2px;"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+                <span>{{ reason }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <!-- ⑥ Suspicious keywords chips row -->
+    {% if suspicious_keywords %}
+    <div class="card result-simple-card">
+        <h3 class="serif-font" style="font-size: 1.2rem; color: var(--color-brown); margin-bottom: 1rem;">Suspicious Keywords Detected</h3>
+        <div class="chips-list">
+            {% for kw in suspicious_keywords %}
+            <span class="chip-pill" style="background-color: rgba(199,106,91,0.08); border-color: rgba(199,106,91,0.25); color: var(--color-terracotta-dark);">
+                <svg class="chip-leaf-icon" viewBox="0 0 24 24" fill="var(--color-terracotta)"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+                {{ kw }}
+            </span>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ⑦ Detected links list -->
+    {% if detected_links %}
+    <div class="card result-simple-card">
+        <h3 class="serif-font" style="font-size: 1.2rem; color: var(--color-brown); margin-bottom: 1rem;">Detected Suspicious Links</h3>
+        <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.6rem;">
+            {% for link in detected_links %}
+            <li style="display: flex; align-items: center; gap: 0.7rem; font-size: 0.88rem; font-family: 'Inter', monospace; color: var(--color-brown-light); background: rgba(199,106,91,0.05); padding: 0.6rem 1rem; border-radius: var(--border-radius-sm); border: 1px solid rgba(199,106,91,0.15); word-break: break-all;">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="var(--color-terracotta)" style="flex-shrink:0;"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg>
+                {{ link }}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <!-- ⑧ Highlighted email body preview -->
+    <div class="card highlighted-body-card">
+        <h3 class="serif-font threat-card-heading" style="margin-bottom: 1rem;">Annotated Email Preview</h3>
+        <div class="email-preview-display">
+            {{ highlighted_body|safe }}
+        </div>
+        <div class="highlight-legend" style="margin-top: 1rem; display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--color-brown-light);">
+            <span class="legend-color-box"></span>
+            <span>Risky phrases flagged by model heuristics are highlighted above.</span>
+        </div>
+    </div>
+
+    <!-- ⑨ Feedback section -->
+    <div class="card result-bottom-feedback-card">
+        <h3 class="serif-font result-feedback-heading">Help Us Improve</h3>
+        <p class="result-feedback-subtext">Is this classification correct? Your feedback trains our future models.</p>
+
+        <div class="feedback-buttons-container" id="feedback-actions">
+            <button type="button" class="btn-feedback-outline btn-amber-outline"
+                    data-prediction-id="{{ prediction_id }}"
+                    data-prediction="{{ prediction }}"
+                    id="feedback-correct-btn">
+                ✓ Confirm Spam
+            </button>
+            <button type="button" class="btn-feedback-outline btn-sage-outline"
+                    data-prediction-id="{{ prediction_id }}"
+                    data-prediction="{{ prediction }}"
+                    id="feedback-incorrect-btn">
+                ✓ Mark Safe
+            </button>
+        </div>
+
+        <div class="feedback-submitted-text" id="feedback-thanks"
+             style="display: none; justify-content: center; align-items: center; gap: 0.5rem; margin-top: 1rem; color: var(--color-forest); font-weight: 600;">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+            <span>Thank you for helping us improve!</span>
+        </div>
+    </div>
+
+</div>

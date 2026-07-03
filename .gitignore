@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+venv/
+.env
+*.db
+*.pkl
+cleaned_spam.csv
+test_upload.txt
+dataset/spam.csv
+spam.csv
+training/retrain_merged_cleaned.csv
+training/plots/
+feedback/corrections.csv

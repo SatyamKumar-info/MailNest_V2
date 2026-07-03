@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+
+{% block title %}MailNest - A Calm Sanctuary for Your Inbox{% endblock %}
+
+{% block content %}
+<div class="hero-section">
+    <div class="hero-content">
+        <span class="hero-subtitle">Organic Protection</span>
+        <h1 class="serif-font" style="margin-bottom: 1.5rem;">Cultivate a Peaceful, Spam-Free Communication Space.</h1>
+        <p class="hero-text">
+            MailNest is a serene security companion. By blending advanced machine learning vectorizations with a calm, editorial design, we help you filter through noisy, threatening emails and rediscover peace of mind in your inbox.
+        </p>
+        <div style="display: flex; gap: 1.2rem;">
+            <a href="{{ url_for('classifier') }}" class="btn btn-primary" id="landing-try-btn">
+                <span>Analyze Inbox</span>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M5 13h11.86l-5.43 5.43 1.42 1.42L21.14 12l-8.29-8.29-1.42 1.42 5.43 5.43H5z"/></svg>
+            </a>
+            {% if not session.get('user_id') %}
+                <a href="{{ url_for('signup') }}" class="btn btn-outline" id="landing-signup-btn">Create Account</a>
+            {% else %}
+                <a href="{{ url_for('history') }}" class="btn btn-outline" id="landing-history-btn">View Registry</a>
+            {% endif %}
+        </div>
+    </div>
+    
+    <div class="hero-graphics">
+        <div class="clay-orb-container">
+            <div class="clay-orb"></div>
+        </div>
+        <!-- Handcrafted Mockup illustration -->
+        <svg class="hero-illustration" viewBox="0 0 200 200" fill="none">
+            <!-- White card container -->
+            <rect x="20" y="30" width="160" height="130" rx="20" fill="#FFFDF9" stroke="#BFD3C1" stroke-width="2" />
+            <!-- Custom shadow details -->
+            <rect x="25" y="35" width="150" height="120" rx="16" stroke="rgba(45, 42, 38, 0.05)" stroke-width="2" />
+            <!-- Lines representing text -->
+            <rect x="40" y="60" width="120" height="8" rx="4" fill="#E8DFD0" />
+            <rect x="40" y="76" width="90" height="8" rx="4" fill="#E8DFD0" />
+            <rect x="40" y="92" width="110" height="8" rx="4" fill="#E8DFD0" />
+            
+            <!-- Analysis Badge nested inside -->
+            <g transform="translate(40, 115)">
+                <rect x="0" y="0" width="95" height="28" rx="14" fill="#BFD3C1" opacity="0.8" />
+                <text x="47" y="18" font-family="'Inter', sans-serif" font-weight="600" font-size="9" fill="#2D2A26" text-anchor="middle">SAFE STRUCTURE</text>
+            </g>
+            <!-- Leaf branch decoration floating -->
+            <path d="M140,25 Q160,35 170,15" stroke="#6B8F71" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M155,30 Q162,28 165,22" stroke="#6B8F71" stroke-width="1.5"/>
+            <path d="M145,27 Q148,22 152,19" stroke="#6B8F71" stroke-width="1.5"/>
+        </svg>
+    </div>
+</div>
+
+<div class="features-section">
+    <div class="section-header">
+        <h2 class="serif-font">Harmonious Features Designed for Humans</h2>
+        <p style="margin-top: 0.5rem;">No corporate noise, no complex technical jargon. Just simple clarity.</p>
+    </div>
+    
+    <div class="features-grid">
+        <div class="feature-card">
+            <div class="feature-icon-wrapper">
+                <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+            </div>
+            <h3 class="serif-font">Calm Classification</h3>
+            <p>Paste text directly or upload document logs. Our classifier works silently to highlight the indicators that matter.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon-wrapper">
+                <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-4h-2V7h2v6z"/></svg>
+            </div>
+            <h3 class="serif-font">Indicators Explanation</h3>
+            <p>Understand the "why." MailNest flags urgency hooks, financial claims, and unverified senders clearly, without overwhelm.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon-wrapper">
+                <svg viewBox="0 0 24 24"><path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
+            </div>
+            <h3 class="serif-font">Historical Registry</h3>
+            <p>Track your past classifications in an elegant logbook. Safe, private, and fully customizable at any time.</p>
+        </div>
+    </div>
+</div>
+
+<div class="how-it-works-section" style="padding: 4rem 2rem; background: var(--color-clay); border-radius: 24px; margin-top: 4rem; text-align: center; border: 1px solid var(--color-sage-light);">
+    <div class="section-header" style="margin-bottom: 3rem;">
+        <h2 class="serif-font" style="font-size: 2.2rem; color: var(--color-brown);">How It Works</h2>
+        <p style="color: var(--color-brown-light); margin-top: 0.5rem;">A simple, transparent process behind our analysis.</p>
+    </div>
+    
+    <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 2.5rem; max-width: 960px; margin: 0 auto;">
+        <!-- Step 1 -->
+        <div style="flex: 1; min-width: 260px; text-align: center; padding: 1rem;">
+            <div style="background: var(--color-sage-light); width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.2rem auto; font-family: 'Cormorant Garamond', serif; font-size: 1.6rem; font-weight: 700; color: var(--color-forest);">1</div>
+            <h4 class="serif-font" style="font-size: 1.3rem; color: var(--color-brown); margin-bottom: 0.5rem;">Input Email Content</h4>
+            <p style="color: var(--color-brown-light); font-size: 0.95rem; line-height: 1.5;">Paste the email text or drag and drop a .txt/.csv file containing the message headers and body.</p>
+        </div>
+        
+        <!-- Step 2 -->
+        <div style="flex: 1; min-width: 260px; text-align: center; padding: 1rem;">
+            <div style="background: var(--color-sage-light); width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.2rem auto; font-family: 'Cormorant Garamond', serif; font-size: 1.6rem; font-weight: 700; color: var(--color-forest);">2</div>
+            <h4 class="serif-font" style="font-size: 1.3rem; color: var(--color-brown); margin-bottom: 0.5rem;">Vector Analysis</h4>
+            <p style="color: var(--color-brown-light); font-size: 0.95rem; line-height: 1.5;">Our machine learning model processes the vocabulary alongside handcrafted statistical threat vectors.</p>
+        </div>
+        
+        <!-- Step 3 -->
+        <div style="flex: 1; min-width: 260px; text-align: center; padding: 1rem;">
+            <div style="background: var(--color-sage-light); width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.2rem auto; font-family: 'Cormorant Garamond', serif; font-size: 1.6rem; font-weight: 700; color: var(--color-forest);">3</div>
+            <h4 class="serif-font" style="font-size: 1.3rem; color: var(--color-brown); margin-bottom: 0.5rem;">Get Explanations</h4>
+            <p style="color: var(--color-brown-light); font-size: 0.95rem; line-height: 1.5;">Review clear confidence scores, highlighted warning markers, and direct reasoning behind the result.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+
+{% block title %}Analysis Result - MailNest{% endblock %}
+
+{% block content %}
+<!-- Soft Sage Organic Abstract Shapes in Background -->
+<div class="organic-bg-shapes">
+    <div class="blob-shape blob-1"></div>
+    <div class="blob-shape blob-2"></div>
+    <div class="blob-shape blob-3"></div>
+</div>
+
+<div class="classifier-single-column" style="max-width: 680px; margin: 0 auto; padding: 2rem 1rem;">
+    <!-- Back to Classifier Navigation Link -->
+    <div style="margin-bottom: 2rem; display: flex; justify-content: flex-start;">
+        <a href="{{ url_for('classifier') }}" class="btn btn-outline" style="display: inline-flex; align-items: center; gap: 0.5rem; text-decoration: none; padding: 0.6rem 1.2rem; font-weight: 500;">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style="vertical-align: middle;"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            <span>Scan Another Email</span>
+        </a>
+    </div>
+
+    <!-- Render the core result content dynamically -->
+    {% include 'result_partial.html' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='result.js') }}"></script>
+{% endblock %}

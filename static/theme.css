@@ -1,0 +1,61 @@
+/* 
+   MailNest - AI Spam Email Classifier
+   Theme Tokens & Color Variables (theme.css)
+   
+   Features:
+   - Soft organic earthy palette
+   - Serif & Sans-serif typography rules
+   - Claymorphic shadows & rounded border variables (24px lg)
+   - Warm paper texture backgrounds
+*/
+
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&display=swap');
+
+:root {
+    /* Main Earthy Color Palette */
+    --bg-warm: #F7F2EA;              /* Warm beige background */
+    --card-white: #FFFDF9;           /* White claymorphism cards */
+    --color-sage: #BFD3C1;           /* Soft sage green */
+    --color-sage-light: rgba(191, 211, 193, 0.35);
+    --color-forest: #6B8F71;         /* Forest green */
+    --color-forest-dark: #58795D;
+    --color-amber: #DCA86A;          /* Soft amber */
+    --color-amber-dark: #C69356;
+    --color-terracotta: #C76A5B;     /* Terracotta */
+    --color-terracotta-dark: #B25A4B;
+    --color-brown: #2D2A26;          /* Dark organic wood text */
+    --color-brown-light: #726A60;    /* Muted forest soil text */
+    --color-beige-dark: #E8DFD0;
+    
+    /* Layout & Borders */
+    --border-radius-lg: 24px;        /* Claymorphism rounded corners (24px as requested) */
+    --border-radius-md: 16px;
+    --border-radius-sm: 10px;
+    
+    --border-light: 1px solid rgba(107, 143, 113, 0.16);
+    --border-amber: 1px solid rgba(220, 168, 106, 0.3);
+    
+    /* Shadows & Claymorphism Highlights */
+    --shadow-soft: 0 16px 36px rgba(45, 42, 38, 0.04), 0 2px 6px rgba(45, 42, 38, 0.02);
+    --shadow-clay: inset 2px 2px 5px rgba(255, 255, 255, 0.9), inset -2px -2px 6px rgba(45, 42, 38, 0.04), 0 12px 28px rgba(45, 42, 38, 0.06);
+    --shadow-inset: inset 2px 2px 5px rgba(45, 42, 38, 0.05), inset -2px -2px 5px rgba(255, 255, 255, 0.8);
+    
+    /* Transitions */
+    --transition: all 0.38s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+/* Background Paper Dot Grid Texture Overlay */
+.paper-texture-grid::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-image: radial-gradient(rgba(114, 106, 96, 0.025) 1px, transparent 0),
+                      radial-gradient(rgba(114, 106, 96, 0.025) 1px, transparent 0);
+    background-size: 28px 28px;
+    background-position: 0 0, 14px 14px;
+    pointer-events: none;
+    z-index: 1;
+}

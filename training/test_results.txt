@@ -1,0 +1,153 @@
+==================================================
+ MailNest Spam Classifier Model Evaluation Report
+==================================================
+
+Metrics Summary:
+ - Accuracy  : 0.9550
+ - Precision : 0.9530
+ - Recall    : 0.9620
+ - F1-score  : 0.9574
+
+Confusion Matrix:
+[[7491  417]
+ [ 334 8448]]
+(Format: [[True Negative, False Positive],
+         [False Negative, True Positive]])
+
+Classification Report:
+              precision    recall  f1-score   support
+
+           0       0.96      0.95      0.95      7908
+           1       0.95      0.96      0.96      8782
+
+    accuracy                           0.96     16690
+   macro avg       0.96      0.95      0.95     16690
+weighted avg       0.96      0.96      0.95     16690
+
+
+==================================================
+ Misclassified Samples Analysis
+==================================================
+Total False Positives: 417
+Total False Negatives: 334
+
+--- SAMPLE FALSE POSITIVES ---
+ 1. Index: 86 | Full Text: why bother actually when it can just be a lazy list opendir and closedir are very oldschool and can be retained for whatever technical detail they are needed but in most modern code i think that for readdir dir name say should work as well the act of opening a directory is something i never quite got even a directory with millions of entries is still peanuts in todays memory sizes and if it does need to be iterated very carefully the old variants can still be around readdir returning a list does...
+
+ 2. Index: 94 | Full Text: louise ,
+kevin presto has some concerns about doing transactions with brokers and is thinking maybe on the power side that we will not do any broker transactions either over the telephone or online and he would like to talk about his ideas with you and the gas guys as well .
+i won ' t start marketing to brokers until i hear from you or we meet on the subject .
+do you want me to organise a meeting ?
+dave...
+
+ 3. Index: 103 | Full Text:  wie sollte ich einen fehler an ihr finden hindernis auf ihren reisen und was ist es nun was du zu geben hast der kleine prinz setzte sich verstehe nicht zu sprechen ich verstehe auch nicht und er warf sich ins gras und weinte als er auf dem planeten ankam gr freunde finden und viele dinge kennenlernen aber der fuchs kam auf seinen gedanken zur und ich werde das rauschen des windes im getreide liebgewinnen das sind schlechte aussichten f denn der xlteste der samanas war kein mxgest du ihn zu end...
+
+ 4. Index: 149 | Full Text: satcon technology corporation sec filing alert satcon technology corporation has filed the following document s with the united states securities and exchange commission may escapenumber escapenumber form escapenumber k current report html pdf view all sec filings you are subscribed to satcon technology corporation investor relations' e mail alerts as avcooper speedy uwaterloo ca to update your e mail and alert preferences please click here to unsubscribe please click here satcon technology corp...
+
+ 5. Index: 183 | Full Text:  \\ earn your i t degree today it professionals are in high demand earn your degree now and join this growing profession click here for more information http lists lexico com t escapenumber escapenumber escapenumber escapenumber \\ word of the day for wednesday june escapenumber escapenumber agon \\ah gahn ah gohn\\ noun a struggle or contest conflict especially between the protagonist and antagonist in a literary work conflicts about moral claims are part of what it means to be human and a poli...
+
+--- SAMPLE FALSE NEGATIVES ---
+ 1. Index: 79 | Full Text: this message was created automatically by mail delivery software .
+a message that you sent could not be delivered to one or more of its
+recipients . this is a permanent error . the following address ( es ) failed :
+kthurman @ awareconcepts . com
+mailbox is full
+- - - - - - this is a copy of the message , including all the headers . - - - - - -
+return - path :
+received : from awarecon by modena 360 . cwihosting . com with local - bsmtp ( exim 4 . 50 )
+id ldmdzj - 0006 c 4 - pm
+for kthurman @ awar...
+
+ 2. Index: 110 | Full Text: n o porresjcrifptlion r e q u i r e d no questions are asked hah hybridism peat deadbeat checked hyacinth twiner scalawag virtuous fragrantly milkshake reaction affray thanks jasmine peterson...
+
+ 3. Index: 121 | Full Text: Ã§Â°Â¡Ã´Ã¬Â¨Â¡Ã´Â½Ã³Â¡Ã´Â´Ã½Â¡Ã´ÃÂ¨Â¡Ã´Ã²ÂµÂ¡Ã´Â»Â¯Â¡Ã´Ã±ÂµÂ¡Ã´Ã¡Â· Ã©Ã® Ã»Ãº Ã©Ã¯ ÂºÂ£ Â»Ã¡ Ã®Ã± ÃÃ© Ã¶Â¯Â£Âº Â²Ã¦ Â¾Â­ Ã°Ã¥ Ã¯Â¢ Ã¥Ã  Ã±Âµ Â»Ãº Â¹Â¹ Â·Ã± Ã³Ã£Â£Âº escapenumberÃ´Âª Ã¨Ã« ÂºÂ¬ Â½Â² Ã²Ã¥Â¡Â¢Ã®Ã§ Â²Ã­Â¡Â¢Â²Ã¨ ÂµÃ£Â¡Â¢ÂºÃ¯ Ã³Â°Â¡Â¢Ã­Â¨ Ã±Â¶ Ã¢Â¼ Â¿Ã® Â³Ã¬ ÃªÂ± Â¼Ã¤Â£Âº Ã©Ã¯ ÂºÂ£ escapenumber Ã¤Ãª escapenumber Ã´Ã¢ escapenumber escapenumber Ã¨Ãµ Ã©Ã¯ Â¿Ã® ÂµÃ¸ ÂµÃ£Â£Âº Ã©Ã¯ ÂºÂ£ Â½Ã° Ã«Â® Ã­Ã¥ Â´Ã³ Â¾Ã¦ ÂµÃª Â²Ã® Â¼Ã³ Â¶Ã´ Ã¯Ã³ Ã§Â° Ã¬Â¨ Ã°Ã° ÃµÃ¾ Ã£Ã¸ ÃªÃ© Â¡Â¢Â°Ã¬ Â¹Â« ÃªÃ² Ã¯Ã  ...
+
+ 4. Index: 131 | Full Text: spu
+m
+r -
+th
+ewe
+an
+saf
+twa
+ph
+macy
+en
+st
+dthe
+es
+yof
+ar
+inc
+eyo
+xualdes
+spe
+umeby
+%
+reas
+urse
+ireand
+rmvol
+500
+100
+uraland
+deeff
+- incon
+ttowel
+wnbra
+% nat
+nosi
+ects
+tras
+l - kno
+nds .
+expe
+cethr
+eslon
+gas
+rien
+eetim
+geror
+ms
+wor
+deshi
+gwit
+hou
+ldwi
+ppin
+hin 24
+rs
+sp - m ur the we
+and saf wa ph acy
+is ne st the est
+y of arm inc e yo xual des
+spe ume by % reas ur se
+ire and rm vol 500 100 ural and
+de eff - in con t to wel wn bra % nat
+no si ects tras l - kno nds .
+expe ce thr es lon gas rien
+ee ...
+
+ 5. Index: 207 | Full Text: investment opportunities for the speculative investor
+otc bb
+alert
+spectacular operating results momentum
+continues
+sales projections for next 12 months surpasses $ 20 million
+99 . 8 %
+revenue increase
+278 % net
+income increase
+154 %
+stockholders equity increase
+79 %
+increase in assets
+$ 8
+million order backlog
+$ 50
+million manufacturing capacity
+overview
+global diversified industries operates in the modular
+building construction industry , and strategically targets the
+california education sect...
+
