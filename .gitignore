@@ -4,7 +4,6 @@ __pycache__/
 venv/
 .env
 *.db
-*.pkl
 cleaned_spam.csv
 test_upload.txt
 dataset/spam.csv
