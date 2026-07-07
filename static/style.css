@@ -1821,6 +1821,14 @@ input:checked + .slider:before {
     background-color: var(--color-forest);
 }
 
+.fill-amber {
+    background-color: var(--color-amber-dark);
+}
+
+.fill-terracotta {
+    background-color: var(--color-terracotta);
+}
+
 .highlighted-body-card {
     border-radius: var(--border-radius-lg);
     background-color: var(--card-white);
@@ -1873,5 +1881,42 @@ input:checked + .slider:before {
     color: var(--color-forest) !important;
 }
 
+/* --- Phishing Detection Integration CSS --- */
+.phishing-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+    background: rgba(107, 143, 113, 0.04);
+    padding: 1.5rem;
+    border-radius: var(--border-radius-md);
+    border: 1px solid rgba(107, 143, 113, 0.12);
+}
+.phishing-summary-col {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+.phishing-summary-col:not(:last-child) {
+    border-right: 1px solid rgba(107, 143, 113, 0.12);
+    padding-right: 1rem;
+}
+@media (max-width: 580px) {
+    .phishing-summary-grid {
+        grid-template-columns: 1fr;
+        gap: 1.2rem;
+    }
+    .phishing-summary-col:not(:last-child) {
+        border-right: none;
+        border-bottom: 1px dashed rgba(107, 143, 113, 0.12);
+        padding-right: 0;
+        padding-bottom: 1rem;
+    }
+}
+/* --- End Phishing Detection Integration CSS --- */
+
 /* Responsive Overrides */
 @import url('responsive.css');
+

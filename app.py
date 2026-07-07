@@ -24,8 +24,18 @@ from werkzeug.security import generate_password_hash, check_password_hash
 # Import model explainability functions
 import explain
 
+# --- Phishing Detection Integration ---
+import phishing_detector
+import security_intelligence
+import entity_extractor
+# --- End Phishing Detection Integration ---
+import confidence_calibrator
+import attachment_detector
+
 app = Flask(__name__)
 app.secret_key = 'mailnest_botanical_cozy_secret_key'
+app.config['SHOW_DEBUG_PANEL'] = os.environ.get('SHOW_DEBUG_PANEL', 'True').lower() == 'true'
+app.config['DEBUG_XAI'] = os.environ.get('DEBUG_XAI', 'True').lower() == 'true'
 DATABASE = os.path.join(os.path.dirname(__file__), 'smc.db')
 FEEDBACK_DIR = os.path.join(os.path.dirname(__file__), 'feedback')
 FEEDBACK_CSV = os.path.join(FEEDBACK_DIR, 'corrections.csv')
@@ -312,7 +322,7 @@ def build_analytics_summary(records):
         'line_chart': spam_trend,
     }
 
-def calculate_threat_scores(sender, subject, body):
+def calculate_threat_scores(sender, subject, body, phishing_result=None, attachment_result=None):
     """Computes heuristic threat percentages for UI progress indicators."""
     text = f"{sender} {subject} {body}".lower()
     
@@ -324,36 +334,128 @@ def calculate_threat_scores(sender, subject, body):
         
     # 2. Suspicious Links Score
     links_score = 0
-    if 'http' in text or 'www.' in text or 'click' in text or '.com/' in text:
-        links_score = 50
-        if any(x in text for x in ['bit.ly', 'tinyurl', 't.co', 'click here', 'freegift']):
-            links_score = 95
+    # Determine URL risk using phishing_detector reports
+    if phishing_result and phishing_result.get('reports'):
+        all_trusted = all(rep.get('trusted_domain', {}).get('trusted') for rep in phishing_result['reports'])
+        if all_trusted:
+            links_score = 0
+        else:
+            overall_level = phishing_result.get('overall_level', 'Safe')
+            if overall_level == 'Safe':
+                links_score = 10
+            elif overall_level == 'Low':
+                links_score = 30
+            elif overall_level == 'Medium':
+                links_score = 50
+            elif overall_level == 'High':
+                links_score = 75
+            elif overall_level == 'Critical':
+                links_score = 100
+    else:
+        # Fallback if phishing_result is not passed (e.g. in legacy tests)
+        extracted_urls = entity_extractor.extract_urls(text)
+        if extracted_urls:
+            links_score = 50
+            if any(any(s in u.lower() for s in ['bit.ly', 'tinyurl', 't.co', 'freegift']) for u in extracted_urls) or 'click here' in text:
+                links_score = 95
             
     # 3. Unknown Domain Score
-    domain_score = 0
+    # Trusted sender
+    from sender_reputation import is_trusted_sender
+    sender_trusted = False
+    sender_domain = ""
     if sender:
         parts = sender.split('@')
         if len(parts) > 1:
-            domain = parts[1].strip()
-            free_domains = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'aol.com', 'icloud.com']
-            if domain not in free_domains:
+            sender_domain = parts[1].strip().lower()
+            if is_trusted_sender(sender_domain):
+                sender_trusted = True
+        else:
+            sender_domain = sender.strip().lower()
+            if is_trusted_sender(sender_domain):
+                sender_trusted = True
+
+    # Trusted URL domain
+    url_trusted = False
+    if phishing_result and phishing_result.get('reports'):
+        for rep in phishing_result['reports']:
+            if rep.get('trusted_domain', {}).get('trusted'):
+                url_trusted = True
+                break
+
+    if sender_trusted or url_trusted:
+        domain_score = 0
+    else:
+        # Check known malicious indicators
+        has_malicious_indicators = False
+        if phishing_result:
+            if phishing_result.get('dangerous_urls', 0) > 0:
+                has_malicious_indicators = True
+            if phishing_result.get('overall_level') in ['High', 'Critical']:
+                has_malicious_indicators = True
+        if attachment_result and attachment_result.get('risk_level') in ['High', 'Critical']:
+            has_malicious_indicators = True
+
+        if has_malicious_indicators:
+            domain_score = 100
+        else:
+            # Check suspicious domain TLD or brand impersonation
+            sender_domain_suspicious = False
+            if sender_domain:
+                sender_tld = sender_domain.split('.')[-1]
+                from security_intelligence import SUSPICIOUS_TLDS, POPULAR_BRANDS
+                from phishing_detector import check_brand_impersonation
+                impersonated, _ = check_brand_impersonation(sender_domain, POPULAR_BRANDS)
+                if sender_tld in SUSPICIOUS_TLDS or impersonated:
+                    sender_domain_suspicious = True
+            
+            if sender_domain_suspicious:
                 domain_score = 80
             else:
-                domain_score = 30
-        else:
-            domain_score = 90
-    else:
-        domain_score = 50
-        
+                domain_score = 50  # Unknown sender moderate value
+
     # 4. Promotional Wording Score
     promo_words = ['free', 'cash', 'prize', 'win', 'promo', 'claim', 'offer', 'discount', 'reward', 'money', 'bonus', 'gift']
-    promo_score = min(sum(text.count(w) for w in promo_words) * 15, 100)
+    unique_promo_count = sum(1 for w in promo_words if w in text)
+    promo_score = min(unique_promo_count * 20, 100)
     
+    # 5. Behavior Score
+    behavior_score = 0
+    if sender_domain:
+        from security_intelligence import SUSPICIOUS_TLDS, POPULAR_BRANDS
+        sender_tld = sender_domain.split('.')[-1]
+        if sender_tld in SUSPICIOUS_TLDS:
+            behavior_score += 40
+        from phishing_detector import check_brand_impersonation
+        impersonated, _ = check_brand_impersonation(sender_domain, POPULAR_BRANDS)
+        if impersonated:
+            behavior_score += 70
+        if sender:
+            username = sender.split('@')[0] if '@' in sender else sender
+            if any(term in username.lower() for term in ['support', 'admin', 'secure', 'update', 'service', 'verify']):
+                behavior_score += 25
+                
+    letters = re.sub(r'[^a-zA-Z]', '', body or '')
+    if len(letters) > 15:
+        uppercase = sum(1 for c in letters if c.isupper())
+        ratio = uppercase / len(letters)
+        if ratio > 0.30:
+            behavior_score += min(45, (ratio - 0.30) * 100)
+            
+    behavior_score = min(100, int(round(behavior_score)))
+
+    # 6. Attachment Risk
+    attachment_score = None
+    if attachment_result and attachment_result.get('filename'):
+        attachment_score = attachment_result.get('risk_score', 0)
+
     return {
-        "urgency": max(urgency_score, 12),
-        "links": max(links_score, 10),
-        "domain": max(domain_score, 15),
-        "promo": max(promo_score, 10)
+        "urgency": urgency_score,
+        "links": links_score,
+        "domain": domain_score,
+        "promo": promo_score,
+        "behavior": behavior_score,
+        "attachment": attachment_score
     }
 
 # --- Core Web Page Routes ---
@@ -467,81 +569,170 @@ def predict():
         except Exception:
             return jsonify({"error": "Classifier model files are missing or uninitialized."}), 500
             
-    message_text = ""
-    file_upload = request.files.get('file_upload')
+    # Initialize values
+    sender_val = request.form.get('sender', '').strip() if request.form else ''
+    subject_val = request.form.get('subject', '').strip() if request.form else ''
     
-    if file_upload and file_upload.filename != '':
-        filename = file_upload.filename.lower()
-        if filename.endswith('.txt'):
-            try:
-                message_text = file_upload.read().decode('utf-8', errors='ignore')
-            except Exception as e:
-                return jsonify({"error": f"Failed to parse text file: {str(e)}"}), 400
-        elif filename.endswith('.csv'):
-            try:
-                content = file_upload.read().decode('utf-8', errors='ignore')
-                lines = content.splitlines()
-                if len(lines) > 1:
-                    first_content = lines[1]
-                    if ',' in first_content:
-                        parts = first_content.split(',', 1)
-                        if parts[0].strip().lower() in ['spam', 'ham', '0', '1']:
-                            message_text = parts[1].strip().strip('"')
-                        else:
-                            message_text = first_content.strip().strip('"')
-                    else:
-                        message_text = first_content.strip().strip('"')
-                elif len(lines) == 1:
-                    message_text = lines[0].strip()
-                else:
-                    return jsonify({"error": "Uploaded CSV file contains no records."}), 400
-            except Exception as e:
-                return jsonify({"error": f"Failed to parse CSV file: {str(e)}"}), 400
-        else:
-            return jsonify({"error": "Unsupported format. Only .txt or .csv files are supported."}), 400
+    # Identify the uploaded file
+    uploaded_file = None
+    if 'file_upload' in request.files and request.files['file_upload'].filename != '':
+        uploaded_file = request.files['file_upload']
+    elif 'attachment' in request.files and request.files['attachment'].filename != '':
+        uploaded_file = request.files['attachment']
     else:
-        sender = request.form.get('sender', '').strip()
-        subject = request.form.get('subject', '').strip()
-        body = request.form.get('message', '').strip()
+        for key, f in request.files.items():
+            if f and f.filename != '':
+                uploaded_file = f
+                break
+
+    processing_mode = "Attachment" # Default
+    attachment_result = {
+        "filename": "",
+        "category": "None",
+        "risk_score": 0,
+        "risk_level": "Safe",
+        "reasons": [],
+        "recommendation": "No attachment."
+    }
+    message_text = ""
+
+    if uploaded_file:
+        filename = uploaded_file.filename
+        ext = filename.split('.')[-1].lower() if '.' in filename else ''
         
-        combined_parts = []
-        if sender:
-            combined_parts.append(f"From: {sender}")
-        if subject:
-            combined_parts.append(f"Subject: {subject}")
-        if body:
-            combined_parts.append(body)
+        if ext in ['txt', 'csv']:
+            # Workflow A: Email Import Mode
+            processing_mode = "Email Import"
+            if ext == 'txt':
+                try:
+                    imported_body = uploaded_file.read().decode('utf-8', errors='ignore')
+                except Exception as e:
+                    return jsonify({"error": f"Failed to parse text file: {str(e)}"}), 400
+            else: # csv
+                try:
+                    content = uploaded_file.read().decode('utf-8', errors='ignore')
+                    lines = content.splitlines()
+                    imported_body = ""
+                    if len(lines) > 1:
+                        first_content = lines[1]
+                        if ',' in first_content:
+                            parts = first_content.split(',', 1)
+                            if parts[0].strip().lower() in ['spam', 'ham', '0', '1']:
+                                imported_body = parts[1].strip().strip('"')
+                            else:
+                                imported_body = first_content.strip().strip('"')
+                        else:
+                            imported_body = first_content.strip().strip('"')
+                    elif len(lines) == 1:
+                        imported_body = lines[0].strip()
+                    else:
+                        return jsonify({"error": "Uploaded CSV file contains no records."}), 400
+                except Exception as e:
+                    return jsonify({"error": f"Failed to parse CSV file: {str(e)}"}), 400
             
+            combined_parts = []
+            if sender_val:
+                combined_parts.append(f"From: {sender_val}")
+            if subject_val:
+                combined_parts.append(f"Subject: {subject_val}")
+            if imported_body:
+                combined_parts.append(imported_body)
+            message_text = "\n".join(combined_parts)
+            
+            # Do NOT run attachment detector
+        else:
+            # Workflow B: Attachment Mode
+            processing_mode = "Attachment"
+            try:
+                attachment_result = attachment_detector.analyze_attachment(filename)
+            except Exception as e:
+                app.logger.error(f"Attachment analysis failed: {e}")
+                attachment_result = {
+                    "filename": filename,
+                    "category": "Unknown",
+                    "risk_score": 0,
+                    "risk_level": "Safe",
+                    "reasons": [],
+                    "recommendation": "No attachment analysis available."
+                }
+            
+            # Spam model analyzes ONLY manually entered fields
+            body_val = request.form.get('message', '').strip() if request.form else ''
+            combined_parts = []
+            if sender_val:
+                combined_parts.append(f"From: {sender_val}")
+            if subject_val:
+                combined_parts.append(f"Subject: {subject_val}")
+            if body_val:
+                combined_parts.append(body_val)
+            message_text = "\n".join(combined_parts)
+    else:
+        # No file uploaded
+        processing_mode = "Attachment"
+        body_val = request.form.get('message', '').strip() if request.form else ''
+        combined_parts = []
+        if sender_val:
+            combined_parts.append(f"From: {sender_val}")
+        if subject_val:
+            combined_parts.append(f"Subject: {subject_val}")
+        if body_val:
+            combined_parts.append(body_val)
         message_text = "\n".join(combined_parts)
-        
-    if not message_text.strip():
+
+    session['processing_mode'] = processing_mode
+
+    if not message_text.strip() and not (processing_mode == 'Attachment' and uploaded_file):
         return jsonify({"error": "Please supply email text or select an upload file."}), 400
         
+    # --- Phishing Detection Integration ---
+    try:
+        extracted_urls = entity_extractor.extract_urls(message_text)
+        if extracted_urls:
+            phishing_report = phishing_detector.analyze_urls(extracted_urls)
+            phishing_result = {
+                "overall_risk": phishing_report["overall_risk"],
+                "overall_level": phishing_report["overall_level"],
+                "safe_urls": len(phishing_report["safe_urls"]),
+                "dangerous_urls": len(phishing_report["dangerous_urls"]),
+                "highest_risk": phishing_report["highest_risk"]["risk"] if phishing_report["highest_risk"] else 0,
+                "reports": phishing_report["reports"]
+            }
+        else:
+            phishing_result = {
+                "overall_risk": 0,
+                "overall_level": "Safe",
+                "safe_urls": 0,
+                "dangerous_urls": 0,
+                "highest_risk": 0,
+                "reports": []
+            }
+    except Exception as e:
+        app.logger.error(f"Phishing detection failed: {e}")
+        phishing_result = {
+            "overall_risk": 0,
+            "overall_level": "Safe",
+            "safe_urls": 0,
+            "dangerous_urls": 0,
+            "highest_risk": 0,
+            "reports": []
+        }
+    # --- End Phishing Detection Integration ---
+    
+    # Calculate progress metrics
+    threat_scores = calculate_threat_scores(
+        sender_val,
+        subject_val,
+        message_text,
+        phishing_result=phishing_result,
+        attachment_result=attachment_result
+    )
+
     # Execute Explainable AI prediction
     res = explain.explain_prediction(message_text, model, vectorizer)
     
-    # Check custom user sensitivity if authenticated
-    user_id = session.get('user_id')
-    if user_id:
-        conn = get_db()
-        settings = conn.execute('SELECT sensitivity FROM settings WHERE user_id = ?', (user_id,)).fetchone()
-        conn.close()
-        
-        if settings:
-            sensitivity = settings['sensitivity']
-            # Sensitivity adjustments based on thresholds
-            threshold = 1.0 - sensitivity
-            
-            # Re-predict based on custom threshold and explain.py features
-            spam_prob = res['confidence'] if res['classification'] == 'spam' else (1.0 - res['confidence'])
-            
-            if spam_prob >= threshold:
-                res['classification'] = 'spam'
-                res['confidence'] = float(spam_prob)
-            else:
-                res['classification'] = 'ham'
-                res['confidence'] = float(1.0 - spam_prob)
-
+    # Overwrite with clean actual URLs from entity_extractor
+    res['detected_links'] = entity_extractor.extract_urls(message_text)
+    
     # Convert explain.py output into expected UI indicators
     indicators_list = []
     if len(res['detected_links']) > 0:
@@ -554,6 +745,109 @@ def predict():
         indicators_list.append("Promo Vocabulary")
     if not indicators_list:
         indicators_list.append("Clean Structure")
+
+    # Calculate initial security report to extract behavior score
+    try:
+        security_report = security_intelligence.analyze_email_security(
+            spam_prediction=res['classification'],
+            spam_confidence=res['confidence'] * 100.0,
+            threat_scores=threat_scores,
+            phishing_report=phishing_result,
+            indicators=indicators_list,
+            sender=sender_val,
+            subject=subject_val,
+            email_body=message_text
+        )
+    except Exception as e:
+        app.logger.error(f"Security Intelligence Engine failed: {e}")
+        security_report = {
+            "security_score": 0,
+            "threat_level": "SAFE",
+            "attack_type": "Normal Email",
+            "summary": "Legitimate email.",
+            "recommendation": "You may safely open this email.",
+            "confidence": "100%",
+            "priority": "Low",
+            "risk_breakdown": {"spam": 0, "phishing": 0, "behavior": 0, "content": 0}
+        }
+
+    # Run Confidence Calibration Engine (post-processing confidence adjustment)
+    raw_spam_prob = res['confidence'] if res['classification'] == 'spam' else (1.0 - res['confidence'])
+    h_scores = {
+        "urgency_score": threat_scores.get("urgency", 0),
+        "promotion_score": threat_scores.get("promo", 0),
+        "sender_score": threat_scores.get("domain", 0),
+        "behavior_score": security_report.get("risk_breakdown", {}).get("behavior", 0)
+    }
+    
+    calibration = confidence_calibrator.calibrate_prediction(
+        raw_spam_prob,
+        phishing_result=phishing_result,
+        trusted_domain_result=None,
+        heuristic_scores=h_scores,
+        sender=sender_val,
+        indicators=indicators_list
+    )
+
+    # Check custom user sensitivity if authenticated and apply to calibrated probability
+    user_id = session.get('user_id')
+    sensitivity = 0.5
+    if user_id:
+        conn = get_db()
+        settings = conn.execute('SELECT sensitivity FROM settings WHERE user_id = ?', (user_id,)).fetchone()
+        conn.close()
+        if settings:
+            sensitivity = settings['sensitivity']
+
+    threshold = 1.0 - sensitivity
+    calibrated_spam_prob = calibration["calibrated_probability"]
+    
+    if calibrated_spam_prob >= threshold:
+        res['classification'] = 'spam'
+        res['confidence'] = float(calibrated_spam_prob)
+    else:
+        res['classification'] = 'ham'
+        res['confidence'] = float(1.0 - calibrated_spam_prob)
+
+    # Re-calculate security report with the final calibrated values
+    try:
+        security_report = security_intelligence.analyze_email_security(
+            spam_prediction=res['classification'],
+            spam_confidence=res['confidence'] * 100.0,
+            threat_scores=threat_scores,
+            phishing_report=phishing_result,
+            indicators=indicators_list,
+            sender=sender_val,
+            subject=subject_val,
+            email_body=message_text
+        )
+    except Exception as e:
+        app.logger.error(f"Security Intelligence Engine failed: {e}")
+
+    # Calculate overall security assessment
+    sec_summary = None
+    try:
+        import security_reasoner
+        trusted_domain_status = False
+        if phishing_result and phishing_result.get('reports'):
+            for rep in phishing_result['reports']:
+                if rep.get('trusted_domain', {}).get('trusted'):
+                    trusted_domain_status = True
+                    break
+                    
+        sec_summary = security_reasoner.generate_security_summary(
+            prediction=res['classification'],
+            confidence=res['confidence'] * 100.0,
+            phishing_result=phishing_result,
+            attachment_result=attachment_result,
+            threat_scores=threat_scores,
+            trusted_domain=trusted_domain_status,
+            sender=sender_val,
+            subject=subject_val,
+            message=message_text
+        )
+    except Exception as e:
+        app.logger.error(f"Security Reasoner Engine failed: {e}")
         
     # Persist log in SQLite smc.db
     conn = get_db()
@@ -567,13 +861,21 @@ def predict():
     prediction_id = cursor.lastrowid
     conn.close()
     save_history_record(user_id, message_text, res['classification'], res['confidence'])
-    
-    sender_val = request.form.get('sender', '').strip() if request.form else ''
-    subject_val = request.form.get('subject', '').strip() if request.form else ''
-    
-    # Calculate progress metrics
-    threat_scores = calculate_threat_scores(sender_val, subject_val, message_text)
-    
+
+    # Compute debug info
+    debug_info = explain.get_nb_debug_info(
+        message_text,
+        model,
+        vectorizer,
+        sensitivity=sensitivity,
+        threat_scores=threat_scores,
+        phishing_result=phishing_result,
+        security_report=security_report,
+        sender=sender_val,
+        attachment_result=attachment_result
+    )
+    debug_info['processing_mode_display'] = "Imported Email" if processing_mode == "Email Import" else "Attachment Analysis"
+
     # Cache full XAI payload in session so /result can render it without re-running inference
     session['last_result'] = {
         'prediction':          res['classification'],
@@ -589,6 +891,17 @@ def predict():
         'message_text':        message_text,
         'sender':              sender_val,
         'subject':             subject_val,
+        # --- Phishing Detection Integration ---
+        'phishing':            phishing_result,
+        # --- End Phishing Detection Integration ---
+        # --- Security Intelligence Engine Integration ---
+        'security':            security_report,
+        # --- End Security Intelligence Engine Integration ---
+        'debug_info':          debug_info,
+        'calibration':         calibration,
+        'attachment':          attachment_result,
+        'processing_mode':     processing_mode,
+        'security_summary':    sec_summary,
     }
     
     # If AJAX request, render the result card block and return JSON
@@ -608,6 +921,14 @@ def predict():
             highlighted_body=res['highlighted_words'],
             sender=sender_val,
             subject=subject_val,
+            phishing=phishing_result,
+            # --- Security Intelligence Engine Integration ---
+            security=security_report,
+            # --- End Security Intelligence Engine Integration ---
+            debug_info=debug_info,
+            calibration=calibration,
+            attachment=attachment_result,
+            security_summary=sec_summary,
         )
         return jsonify({
             "success": True,
@@ -615,7 +936,14 @@ def predict():
             "confidence": res['confidence'],
             "indicators": indicators_list,
             "prediction_id": prediction_id,
-            "html": html_content
+            "html": html_content,
+            # --- Phishing Detection Integration ---
+            "phishing": phishing_result,
+            # --- End Phishing Detection Integration ---
+            # --- Security Intelligence Engine Integration ---
+            "security": security_report,
+            # --- End Security Intelligence Engine Integration ---
+            "attachment": attachment_result
         })
     else:
         # Redirect standard form submits to result route
@@ -651,6 +979,23 @@ def result():
             highlighted_body=cached['highlighted_body'],
             sender=cached.get('sender', ''),
             subject=cached.get('subject', ''),
+            # --- Phishing Detection Integration ---
+            phishing=cached.get('phishing'),
+            # --- End Phishing Detection Integration ---
+            # --- Security Intelligence Engine Integration ---
+            security=cached.get('security'),
+            # --- End Security Intelligence Engine Integration ---
+            debug_info=cached.get('debug_info'),
+            calibration=cached.get('calibration'),
+            attachment=cached.get('attachment', {
+                "filename": "",
+                "category": "None",
+                "risk_score": 0,
+                "risk_level": "Safe",
+                "reasons": [],
+                "recommendation": "No attachment."
+            }),
+            security_summary=cached.get('security_summary'),
         )
 
     # --- Fallback: re-run inference from DB record (e.g. direct URL access) ---
@@ -671,6 +1016,9 @@ def result():
             return redirect(url_for('classifier'))
 
     res = explain.explain_prediction(record['message_text'], model, vectorizer)
+    
+    # Overwrite with clean actual URLs from entity_extractor
+    res['detected_links'] = entity_extractor.extract_urls(record['message_text'])
 
     # Parse sender/subject from stored message_text
     sender_val, subject_val = '', ''
@@ -680,7 +1028,156 @@ def result():
         elif line.lower().startswith('subject:'):
             subject_val = line[8:].strip()
 
-    threat_scores = calculate_threat_scores(sender_val, subject_val, record['message_text'])
+    # --- Phishing Detection Integration ---
+    try:
+        extracted_urls = entity_extractor.extract_urls(record['message_text'])
+        if extracted_urls:
+            phishing_report = phishing_detector.analyze_urls(extracted_urls)
+            phishing_result = {
+                "overall_risk": phishing_report["overall_risk"],
+                "overall_level": phishing_report["overall_level"],
+                "safe_urls": len(phishing_report["safe_urls"]),
+                "dangerous_urls": len(phishing_report["dangerous_urls"]),
+                "highest_risk": phishing_report["highest_risk"]["risk"] if phishing_report["highest_risk"] else 0,
+                "reports": phishing_report["reports"]
+            }
+        else:
+            phishing_result = {
+                "overall_risk": 0,
+                "overall_level": "Safe",
+                "safe_urls": 0,
+                "dangerous_urls": 0,
+                "highest_risk": 0,
+                "reports": []
+            }
+    except Exception as e:
+        app.logger.error(f"Phishing detection failed: {e}")
+        phishing_result = {
+            "overall_risk": 0,
+            "overall_level": "Safe",
+            "safe_urls": 0,
+            "dangerous_urls": 0,
+            "highest_risk": 0,
+            "reports": []
+        }
+    # --- End Phishing Detection Integration ---
+
+    fallback_attachment = {
+        "filename": "",
+        "category": "None",
+        "risk_score": 0,
+        "risk_level": "Safe",
+        "reasons": [],
+        "recommendation": "No attachment."
+    }
+    threat_scores = calculate_threat_scores(
+        sender_val,
+        subject_val,
+        record['message_text'],
+        phishing_result=phishing_result,
+        attachment_result=fallback_attachment
+    )
+
+    # --- Security Intelligence Engine Integration ---
+    try:
+        security_report = security_intelligence.analyze_email_security(
+            spam_prediction=record['prediction'],
+            spam_confidence=record['confidence'] * 100.0,
+            threat_scores=threat_scores,
+            phishing_report=phishing_result,
+            indicators=record['indicators'].split(',') if record['indicators'] else [],
+            sender=sender_val,
+            subject=subject_val,
+            email_body=record['message_text']
+        )
+    except Exception as e:
+        app.logger.error(f"Security Intelligence Engine failed: {e}")
+        security_report = {
+            "security_score": 0,
+            "threat_level": "SAFE",
+            "attack_type": "Normal Email",
+            "summary": "Legitimate email.",
+            "recommendation": "You may safely open this email.",
+            "confidence": "100%",
+            "priority": "Low",
+            "risk_breakdown": {"spam": 0, "phishing": 0, "behavior": 0, "content": 0}
+        }
+    # --- End Security Intelligence Engine Integration ---
+
+    # Fetch sensitivity for the current user (if logged in)
+    user_id = session.get('user_id')
+    sensitivity = 0.5
+    if user_id:
+        conn = get_db()
+        settings = conn.execute('SELECT sensitivity FROM settings WHERE user_id = ?', (user_id,)).fetchone()
+        conn.close()
+        if settings:
+            sensitivity = settings['sensitivity']
+
+    # Re-run calibration in fallback to populate UI cards and debug panel
+    raw_spam_prob = res['confidence'] if res['classification'] == 'spam' else (1.0 - res['confidence'])
+    h_scores = {
+        "urgency_score": threat_scores.get("urgency", 0),
+        "promotion_score": threat_scores.get("promo", 0),
+        "sender_score": threat_scores.get("domain", 0),
+        "behavior_score": security_report.get("risk_breakdown", {}).get("behavior", 0)
+    }
+    indicators_list = record['indicators'].split(',') if record['indicators'] else []
+    
+    calibration = confidence_calibrator.calibrate_prediction(
+        raw_spam_prob,
+        phishing_result=phishing_result,
+        trusted_domain_result=None,
+        heuristic_scores=h_scores,
+        sender=sender_val,
+        indicators=indicators_list
+    )
+
+    # Re-calculate debug info in fallback
+    debug_info = explain.get_nb_debug_info(
+        record['message_text'],
+        model,
+        vectorizer,
+        sensitivity=sensitivity,
+        threat_scores=threat_scores,
+        phishing_result=phishing_result,
+        security_report=security_report,
+        sender=sender_val,
+        attachment_result=fallback_attachment
+    )
+    debug_info['processing_mode_display'] = "Imported Email" if session.get('processing_mode') == "Email Import" else "Attachment Analysis"
+
+    # Re-calculate security summary in fallback
+    sec_summary = None
+    try:
+        import security_reasoner
+        trusted_domain_status = False
+        if phishing_result and phishing_result.get('reports'):
+            for rep in phishing_result['reports']:
+                if rep.get('trusted_domain', {}).get('trusted'):
+                    trusted_domain_status = True
+                    break
+                    
+        sec_summary = security_reasoner.generate_security_summary(
+            prediction=record['prediction'],
+            confidence=record['confidence'] * 100.0,
+            phishing_result=phishing_result,
+            attachment_result={
+                "filename": "",
+                "category": "None",
+                "risk_score": 0,
+                "risk_level": "Safe",
+                "reasons": [],
+                "recommendation": "No attachment."
+            },
+            threat_scores=threat_scores,
+            trusted_domain=trusted_domain_status,
+            sender=sender_val,
+            subject=subject_val,
+            message=record['message_text']
+        )
+    except Exception as e:
+        app.logger.error(f"Security Reasoner Engine failed in fallback: {e}")
 
     return render_template(
         'result.html',
@@ -697,6 +1194,23 @@ def result():
         highlighted_body=res['highlighted_words'],
         sender=sender_val,
         subject=subject_val,
+        # --- Phishing Detection Integration ---
+        phishing=phishing_result,
+        # --- End Phishing Detection Integration ---
+        # --- Security Intelligence Engine Integration ---
+        security=security_report,
+        # --- End Security Intelligence Engine Integration ---
+        debug_info=debug_info,
+        calibration=calibration,
+        attachment={
+            "filename": "",
+            "category": "None",
+            "risk_score": 0,
+            "risk_level": "Safe",
+            "reasons": [],
+            "recommendation": "No attachment."
+        },
+        security_summary=sec_summary,
     )
 
 # --- Other Pages & Settings Routes ---

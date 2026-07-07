@@ -24,6 +24,297 @@
     </div>
     {% endif %}
 
+    <!-- Overall Security Assessment Card -->
+    {% if security_summary %}
+    <div class="card security-gateway-card" style="border: 2px solid {% if security_summary.security_level == 'Excellent' or security_summary.security_level == 'Good' %}var(--color-forest){% elif security_summary.security_level == 'Moderate' %}var(--color-amber-dark){% else %}var(--color-terracotta){% endif %}; margin-bottom: 2rem; padding: 2rem; background: linear-gradient(145deg, var(--card-white), rgba(135,115,90,0.03)); border-radius: var(--border-radius-lg); text-align: left;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid rgba(135,115,90,0.15); padding-bottom: 0.75rem; margin-bottom: 1.25rem;">
+            <h3 style="margin: 0; font-size: 1.4rem; color: var(--color-brown); display: flex; align-items: center; gap: 0.5rem;">
+                🛡️ Overall Security Assessment
+            </h3>
+            <span class="badge" style="
+                background-color: {% if security_summary.security_level == 'Excellent' or security_summary.security_level == 'Good' %}rgba(107, 143, 113, 0.15){% elif security_summary.security_level == 'Moderate' %}rgba(197, 151, 80, 0.15){% else %}rgba(190, 89, 73, 0.15){% endif %};
+                color: {% if security_summary.security_level == 'Excellent' or security_summary.security_level == 'Good' %}var(--color-forest){% elif security_summary.security_level == 'Moderate' %}var(--color-amber-dark){% else %}var(--color-terracotta){% endif %};
+                font-weight: 700;
+                font-size: 1.1rem;
+                padding: 0.4rem 1rem;
+                border-radius: var(--border-radius-sm);
+            ">
+                {{ security_summary.security_level }} ({{ security_summary.security_score }}/100)
+            </span>
+        </div>
+        
+        <!-- Explanation and Recommendation -->
+        <div style="margin-bottom: 1.5rem;">
+            <p style="font-size: 1.05rem; line-height: 1.6; color: var(--color-brown); margin: 0 0 0.75rem 0; font-style: italic;">
+                "{{ security_summary.explanation }}"
+            </p>
+            <div style="display: flex; align-items: center; gap: 0.5rem; background: rgba(135,115,90,0.05); padding: 0.75rem 1rem; border-radius: var(--border-radius-sm); border-left: 4px solid {% if security_summary.security_level == 'Excellent' or security_summary.security_level == 'Good' %}var(--color-forest){% elif security_summary.security_level == 'Moderate' %}var(--color-amber-dark){% else %}var(--color-terracotta){% endif %};">
+                <strong style="color: var(--color-brown); font-size: 0.95rem;">Recommendation:</strong>
+                <span style="color: var(--color-brown-light); font-size: 0.95rem;">{{ security_summary.recommendation }}</span>
+            </div>
+        </div>
+        
+        <!-- Signals Grid -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; border-top: 1px solid rgba(135,115,90,0.1); padding-top: 1.25rem;">
+            <!-- Positive Signals -->
+            <div style="background: rgba(107,143,113,0.03); border: 1px solid rgba(107,143,113,0.15); border-radius: var(--border-radius-sm); padding: 1rem;">
+                <h4 style="margin: 0 0 0.75rem 0; font-size: 0.95rem; color: var(--color-forest); display: flex; align-items: center; gap: 0.35rem;">
+                    ✅ Positive Trust Signals
+                </h4>
+                {% if security_summary.positives %}
+                <ul style="margin: 0; padding-left: 1.25rem; font-size: 0.85rem; color: var(--color-brown-light); line-height: 1.5;">
+                    {% for signal in security_summary.positives %}
+                    <li>{{ signal }}</li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <span style="font-size: 0.85rem; color: var(--color-brown-light); font-style: italic;">No specific trust signals detected.</span>
+                {% endif %}
+            </div>
+            
+            <!-- Risk Signals -->
+            <div style="background: rgba(190,89,73,0.03); border: 1px solid rgba(190,89,73,0.15); border-radius: var(--border-radius-sm); padding: 1rem;">
+                <h4 style="margin: 0 0 0.75rem 0; font-size: 0.95rem; color: var(--color-terracotta); display: flex; align-items: center; gap: 0.35rem;">
+                    ⚠️ Threat & Risk Indicators
+                </h4>
+                {% if security_summary.risks %}
+                <ul style="margin: 0; padding-left: 1.25rem; font-size: 0.85rem; color: var(--color-brown-light); line-height: 1.5;">
+                    {% for signal in security_summary.risks %}
+                    <li>{{ signal }}</li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <span style="font-size: 0.85rem; color: var(--color-brown-light); font-style: italic;">No active threat indicators detected.</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Unified Security Gateway Verdict Card -->
+    {% if security %}
+    <style>
+        .security-gateway-card {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(145deg, var(--card-white), rgba(107, 143, 113, 0.03));
+            padding: 2rem;
+            margin-bottom: 2rem;
+            border: 2px solid var(--color-forest);
+        }
+        .security-gateway-card[data-threat-level="MEDIUM"] {
+            border-color: var(--color-amber-dark);
+        }
+        .security-gateway-card[data-threat-level="HIGH"] {
+            border-color: var(--color-terracotta);
+        }
+        .security-gateway-card[data-threat-level="CRITICAL"] {
+            border-color: var(--color-terracotta);
+        }
+
+        .security-gateway-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 2rem;
+            align-items: start;
+        }
+
+        .security-gateway-right-col {
+            border-left: 1px solid rgba(107, 143, 113, 0.15);
+            padding-left: 2rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+        }
+
+        .security-gateway-action-text {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--color-forest-dark);
+        }
+        .security-gateway-card[data-threat-level="MEDIUM"] .security-gateway-action-text {
+            color: var(--color-amber-dark);
+        }
+        .security-gateway-card[data-threat-level="HIGH"] .security-gateway-action-text,
+        .security-gateway-card[data-threat-level="CRITICAL"] .security-gateway-action-text {
+            color: var(--color-terracotta-dark);
+        }
+
+        .security-gateway-priority-val {
+            color: var(--color-brown);
+            font-weight: 700;
+        }
+        .security-gateway-card[data-priority="High"] .security-gateway-priority-val,
+        .security-gateway-card[data-priority="Critical"] .security-gateway-priority-val {
+            color: var(--color-terracotta-dark);
+        }
+
+        .security-gateway-score-val {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 3.8rem;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--color-forest);
+        }
+        .security-gateway-card[data-threat-level="MEDIUM"] .security-gateway-score-val {
+            color: var(--color-amber-dark);
+        }
+        .security-gateway-card[data-threat-level="HIGH"] .security-gateway-score-val,
+        .security-gateway-card[data-threat-level="CRITICAL"] .security-gateway-score-val {
+            color: var(--color-terracotta);
+        }
+
+        @media (max-width: 768px) {
+            .security-gateway-grid {
+                grid-template-columns: 1fr;
+                gap: 1.5rem;
+            }
+            .security-gateway-right-col {
+                border-left: none;
+                padding-left: 0;
+                border-top: 1px dashed rgba(107,143,113,0.2);
+                padding-top: 1.5rem;
+            }
+        }
+    </style>
+
+    <div class="card result-simple-card security-gateway-card" data-threat-level="{{ security.threat_level }}" data-priority="{{ security.priority }}">
+        
+        <!-- Decorative subtle icon watermark -->
+        <div style="position: absolute; right: 1.5rem; top: 1rem; font-size: 5rem; opacity: 0.06; pointer-events: none; user-select: none;">🛡️</div>
+        
+        <h3 class="serif-font" style="font-size: 1.6rem; color: var(--color-brown); margin: 0 0 1.5rem 0; padding-bottom: 0.8rem; border-bottom: 1px dashed rgba(107,143,113,0.2); display: flex; align-items: center; gap: 0.6rem;">
+            <span>🛡️ Email Security Gateway Intelligence</span>
+        </h3>
+        
+        <div class="security-gateway-grid">
+            
+            <!-- Left side: Summary and Verdict -->
+            <div>
+                <div style="display: flex; align-items: center; gap: 0.8rem; margin-bottom: 1.2rem; flex-wrap: wrap;">
+                    <span style="font-size: 0.9rem; color: var(--color-brown-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Threat Level:</span>
+                    {% if security.threat_level == 'SAFE' %}
+                        <span style="background-color: rgba(107,143,113,0.12); color: var(--color-forest-dark); border: 1px solid rgba(107,143,113,0.3); padding: 0.4rem 1rem; border-radius: 20px; font-weight: 700; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 0.4rem;">
+                            <span>🟢</span> SAFE
+                        </span>
+                    {% elif security.threat_level == 'LOW' %}
+                        <span style="background-color: rgba(79,124,172,0.12); color: #2C5E8A; border: 1px solid rgba(79,124,172,0.3); padding: 0.4rem 1rem; border-radius: 20px; font-weight: 700; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 0.4rem;">
+                            <span>🔵</span> LOW
+                        </span>
+                    {% elif security.threat_level == 'MEDIUM' %}
+                        <span style="background-color: rgba(220,168,106,0.12); color: var(--color-amber-dark); border: 1px solid rgba(220,168,106,0.3); padding: 0.4rem 1rem; border-radius: 20px; font-weight: 700; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 0.4rem;">
+                            <span>🟠</span> MEDIUM
+                        </span>
+                    {% elif security.threat_level == 'HIGH' %}
+                        <span style="background-color: rgba(199,106,91,0.12); color: var(--color-terracotta-dark); border: 1px solid rgba(199,106,91,0.3); padding: 0.4rem 1rem; border-radius: 20px; font-weight: 700; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 0.4rem;">
+                            <span>🔴</span> HIGH
+                        </span>
+                    {% else %}
+                        <span style="background-color: rgba(150,45,34,0.12); color: #962D22; border: 1px solid rgba(150,45,34,0.3); padding: 0.4rem 1rem; border-radius: 20px; font-weight: 700; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 0.4rem;">
+                            <span>🚨</span> CRITICAL
+                        </span>
+                    {% endif %}
+
+                    <span style="font-size: 0.9rem; color: var(--color-brown-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-left: auto;">Type:</span>
+                    <strong style="color: var(--color-brown); font-size: 0.95rem; background: rgba(45,42,38,0.04); padding: 0.3rem 0.7rem; border-radius: 6px; border: 1px solid rgba(45,42,38,0.06);">
+                        {{ security.attack_type }}
+                    </strong>
+                </div>
+
+                <div style="background: rgba(45, 42, 38, 0.015); border: 1px solid rgba(107,143,113,0.1); border-radius: var(--border-radius-sm); padding: 1.2rem; margin-bottom: 1.2rem;">
+                    <div style="font-weight: 700; color: var(--color-brown); font-size: 0.9rem; margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.03em;">Risk Summary</div>
+                    <p style="margin: 0 0 1rem 0; font-size: 1.05rem; line-height: 1.5; color: var(--color-brown);">
+                        {{ security.summary }}
+                    </p>
+                    
+                    <div style="font-weight: 700; color: var(--color-brown); font-size: 0.9rem; margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.03em;">Recommended Action</div>
+                    <div class="security-gateway-action-text">
+                        <span>🛡️</span> {{ security.recommendation }}
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 2rem; font-size: 0.9rem; border-top: 1px solid rgba(107,143,113,0.08); padding-top: 0.8rem;">
+                    <div>
+                        <span style="color: var(--color-brown-light);">Analysis Priority:</span>
+                        <strong class="security-gateway-priority-val">
+                            {{ security.priority }}
+                        </strong>
+                    </div>
+                    <div>
+                        <span style="color: var(--color-brown-light);">Confidence Rating:</span>
+                        <strong style="color: var(--color-brown); font-weight: 700;">
+                            {{ security.confidence }}
+                        </strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right side: Score & Risk Breakdown -->
+            <div class="security-gateway-right-col">
+                
+                <!-- Large radial-like score readout -->
+                <div style="text-align: center; margin-bottom: 1.5rem;">
+                    <div style="font-size: 0.85rem; color: var(--color-brown-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.2rem;">Threat Index</div>
+                    <div class="security-gateway-score-val">
+                        {{ security.security_score }}<span style="font-size: 1.3rem; color: var(--color-brown-light);"> / 100</span>
+                    </div>
+                </div>
+
+                <!-- Progress bars grid -->
+                <div style="display: flex; flex-direction: column; gap: 0.8rem;">
+                    <div style="font-size: 0.8rem; color: var(--color-brown-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.2rem;">Risk Vectors</div>
+                    
+                    <div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.25rem;">
+                            <span style="color: var(--color-brown); font-weight: 500;">Spam Vector</span>
+                            <span style="color: var(--color-brown-light);">{{ security.risk_breakdown.spam }}%</span>
+                        </div>
+                        <div style="height: 6px; background: rgba(107,143,113,0.1); border-radius: 3px; overflow: hidden;">
+                            <div style="height: 100%; background: var(--color-forest); width: {{ security.risk_breakdown.spam }}%; border-radius: 3px;"></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.25rem;">
+                            <span style="color: var(--color-brown); font-weight: 500;">Phishing Vector</span>
+                            <span style="color: var(--color-brown-light);">{{ security.risk_breakdown.phishing }}%</span>
+                        </div>
+                        <div style="height: 6px; background: rgba(107,143,113,0.1); border-radius: 3px; overflow: hidden;">
+                            <div style="height: 100%; background: var(--color-terracotta); width: {{ security.risk_breakdown.phishing }}%; border-radius: 3px;"></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.25rem;">
+                            <span style="color: var(--color-brown); font-weight: 500;">Behavioral Vector</span>
+                            <span style="color: var(--color-brown-light);">{{ security.risk_breakdown.behavior }}%</span>
+                        </div>
+                        <div style="height: 6px; background: rgba(107,143,113,0.1); border-radius: 3px; overflow: hidden;">
+                            <div style="height: 100%; background: #4F7CAC; width: {{ security.risk_breakdown.behavior }}%; border-radius: 3px;"></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.25rem;">
+                            <span style="color: var(--color-brown); font-weight: 500;">Content Vector</span>
+                            <span style="color: var(--color-brown-light);">{{ security.risk_breakdown.content }}%</span>
+                        </div>
+                        <div style="height: 6px; background: rgba(107,143,113,0.1); border-radius: 3px; overflow: hidden;">
+                            <div style="height: 100%; background: var(--color-amber-dark); width: {{ security.risk_breakdown.content }}%; border-radius: 3px;"></div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- ② Large classification verdict badge -->
     <div class="result-badge-container">
         {% if prediction == 'ham' %}
@@ -65,28 +356,448 @@
         </div>
     </div>
 
+    <!-- Confidence Calibration Post-Processing Card -->
+    {% if calibration %}
+    <div class="card confidence-calibration-card" style="padding: 1.8rem 2rem; margin-top: 1.5rem; text-align: left; border: 1px solid rgba(135, 115, 90, 0.25); background: linear-gradient(145deg, var(--card-white), rgba(79, 124, 172, 0.02)); border-radius: var(--border-radius);">
+        <div style="display: flex; align-items: center; gap: 0.5rem; border-bottom: 1px solid rgba(135, 115, 90, 0.15); padding-bottom: 0.5rem; margin-bottom: 1rem;">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="var(--color-forest)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+            <h3 class="serif-font" style="font-size: 1.25rem; color: var(--color-brown); margin: 0;">Confidence Calibration</h3>
+        </div>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: center;">
+            <!-- Flow visualization -->
+            <div style="display: flex; flex-direction: column; gap: 0.25rem; background: rgba(135, 115, 90, 0.03); padding: 1rem; border-radius: var(--border-radius-sm); border: 1px solid rgba(135,115,90,0.1);">
+                <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
+                    <span style="color: var(--color-brown-light);">Original ML Confidence:</span>
+                    <strong>{{ (calibration.original_probability * 100)|round(1) }}%</strong>
+                </div>
+                <div style="text-align: center; color: var(--color-brown-light); font-size: 0.95rem; font-weight: bold; margin: 0.1rem 0;">↓</div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
+                    <span style="color: var(--color-brown-light);">Calibration Adjustment:</span>
+                    <strong style="color: {% if calibration.confidence_adjustment < 0 %}var(--color-forest){% elif calibration.confidence_adjustment > 0 %}var(--color-terracotta){% else %}inherit{% endif %};">
+                        {% if calibration.confidence_adjustment > 0 %}+{% endif %}{{ (calibration.confidence_adjustment * 100)|round(1) }}%
+                    </strong>
+                </div>
+                <div style="text-align: center; color: var(--color-brown-light); font-size: 0.95rem; font-weight: bold; margin: 0.1rem 0;">↓</div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
+                    <span style="color: var(--color-brown-light);">Final Confidence:</span>
+                    <strong style="color: var(--color-brown);">{{ (calibration.calibrated_probability * 100)|round(1) }}%</strong>
+                </div>
+                <div style="text-align: center; color: var(--color-brown-light); font-size: 0.95rem; font-weight: bold; margin: 0.1rem 0;">↓</div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.95rem; font-weight: bold;">
+                    <span style="color: var(--color-brown);">Final Decision:</span>
+                    <span style="color: {% if calibration.final_prediction == 'spam' %}var(--color-terracotta){% else %}var(--color-forest){% endif %};">
+                        {{ calibration.final_prediction|upper }}
+                    </span>
+                </div>
+            </div>
+
+            <!-- List of applied rules -->
+            <div>
+                <h4 style="margin-top: 0; color: var(--color-brown); font-size: 0.95rem; margin-bottom: 0.75rem;">Applied Rules</h4>
+                {% if calibration.applied_rules %}
+                    <ul style="list-style: none; padding-left: 0; margin: 0; display: flex; flex-direction: column; gap: 0.5rem;">
+                        {% for r in calibration.applied_rules %}
+                            <li style="display: flex; align-items: start; gap: 0.5rem; font-size: 0.85rem; color: var(--color-brown-light);">
+                                <span style="color: var(--color-forest); font-weight: bold;">✓</span>
+                                <div>
+                                    <strong style="color: var(--color-brown);">{{ r.rule }}</strong>
+                                    <span style="color: var(--color-forest); font-weight: bold;">({{ (r.reduction * 100)|round(0) }}%)</span>
+                                    <div style="font-size: 0.75rem; color: var(--color-brown-light);">{{ r.description }}</div>
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p style="font-size: 0.85rem; color: var(--color-brown-light); margin: 0; font-style: italic;">No calibration rules applied (original ML prediction was preserved).</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- ④ Why this email was flagged — threat score progress bars -->
     <div class="card threat-analysis-card">
         <h3 class="serif-font threat-card-heading">Threat Factor Analysis</h3>
         <div class="progress-bar-group">
+            <!-- Urgency Language -->
             <div class="progress-item">
-                <div class="progress-label"><span>Urgency Language</span><span>{{ threat_scores.urgency }}%</span></div>
-                <div class="progress-track"><div class="progress-fill fill-forest" data-width="{{ threat_scores.urgency }}"></div></div>
+                <div class="progress-label">
+                    <span>Urgency Language</span>
+                    {% if threat_scores.urgency == 0 %}
+                    <span style="color: var(--color-forest); font-weight: 600;">✔ None detected</span>
+                    {% else %}
+                    <span>{{ threat_scores.urgency }}%</span>
+                    {% endif %}
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill {% if threat_scores.urgency == 0 %}fill-forest{% elif threat_scores.urgency >= 75 %}fill-terracotta{% elif threat_scores.urgency >= 40 %}fill-amber{% else %}fill-forest{% endif %}" data-width="{{ threat_scores.urgency }}"></div>
+                </div>
             </div>
+            
+            <!-- Suspicious Links -->
             <div class="progress-item">
-                <div class="progress-label"><span>Suspicious Links</span><span>{{ threat_scores.links }}%</span></div>
-                <div class="progress-track"><div class="progress-fill fill-forest" data-width="{{ threat_scores.links }}"></div></div>
+                <div class="progress-label">
+                    <span>Suspicious Links</span>
+                    {% if threat_scores.links == 0 %}
+                    <span style="color: var(--color-forest); font-weight: 600;">✔ None detected</span>
+                    {% else %}
+                    <span>{{ threat_scores.links }}%</span>
+                    {% endif %}
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill {% if threat_scores.links == 0 %}fill-forest{% elif threat_scores.links >= 75 %}fill-terracotta{% elif threat_scores.links >= 40 %}fill-amber{% else %}fill-forest{% endif %}" data-width="{{ threat_scores.links }}"></div>
+                </div>
             </div>
+            
+            <!-- Unknown Domain -->
             <div class="progress-item">
-                <div class="progress-label"><span>Unknown Domain</span><span>{{ threat_scores.domain }}%</span></div>
-                <div class="progress-track"><div class="progress-fill fill-forest" data-width="{{ threat_scores.domain }}"></div></div>
+                <div class="progress-label">
+                    <span>Unknown Domain</span>
+                    {% if threat_scores.domain == 0 %}
+                    <span style="color: var(--color-forest); font-weight: 600;">✔ None detected</span>
+                    {% else %}
+                    <span>{{ threat_scores.domain }}%</span>
+                    {% endif %}
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill {% if threat_scores.domain == 0 %}fill-forest{% elif threat_scores.domain >= 75 %}fill-terracotta{% elif threat_scores.domain >= 40 %}fill-amber{% else %}fill-forest{% endif %}" data-width="{{ threat_scores.domain }}"></div>
+                </div>
             </div>
+            
+            <!-- Promotional Wording -->
             <div class="progress-item">
-                <div class="progress-label"><span>Promotional Wording</span><span>{{ threat_scores.promo }}%</span></div>
-                <div class="progress-track"><div class="progress-fill fill-forest" data-width="{{ threat_scores.promo }}"></div></div>
+                <div class="progress-label">
+                    <span>Promotional Wording</span>
+                    {% if threat_scores.promo == 0 %}
+                    <span style="color: var(--color-forest); font-weight: 600;">✔ None detected</span>
+                    {% else %}
+                    <span>{{ threat_scores.promo }}%</span>
+                    {% endif %}
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill {% if threat_scores.promo == 0 %}fill-forest{% elif threat_scores.promo >= 75 %}fill-terracotta{% elif threat_scores.promo >= 40 %}fill-amber{% else %}fill-forest{% endif %}" data-width="{{ threat_scores.promo }}"></div>
+                </div>
             </div>
+
+            <!-- Behavior Analysis -->
+            <div class="progress-item">
+                <div class="progress-label">
+                    <span>Behavior Analysis</span>
+                    {% if threat_scores.behavior == 0 %}
+                    <span style="color: var(--color-forest); font-weight: 600;">✔ None detected</span>
+                    {% else %}
+                    <span>{{ threat_scores.behavior }}%</span>
+                    {% endif %}
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill {% if threat_scores.behavior == 0 %}fill-forest{% elif threat_scores.behavior >= 75 %}fill-terracotta{% elif threat_scores.behavior >= 40 %}fill-amber{% else %}fill-forest{% endif %}" data-width="{{ threat_scores.behavior }}"></div>
+                </div>
+            </div>
+
+            <!-- Attachment Risk -->
+            {% if threat_scores.attachment is not none %}
+            <div class="progress-item">
+                <div class="progress-label">
+                    <span>Attachment Risk</span>
+                    {% if threat_scores.attachment == 0 %}
+                    <span style="color: var(--color-forest); font-weight: 600;">✔ None detected</span>
+                    {% else %}
+                    <span>{{ threat_scores.attachment }}%</span>
+                    {% endif %}
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill {% if threat_scores.attachment == 0 %}fill-forest{% elif threat_scores.attachment >= 75 %}fill-terracotta{% elif threat_scores.attachment >= 40 %}fill-amber{% else %}fill-forest{% endif %}" data-width="{{ threat_scores.attachment }}"></div>
+                </div>
+            </div>
+            {% else %}
+            <div style="font-size: 0.88rem; color: var(--color-brown-light); margin-top: 0.75rem; border-top: 1px dashed rgba(135,115,90,0.15); padding-top: 0.75rem; display: flex; align-items: center; gap: 0.4rem;">
+                📎 <span>No attachment uploaded</span>
+            </div>
+            {% endif %}
         </div>
     </div>
+
+    <!-- --- Phishing Detection Integration --- -->
+    <div class="card result-simple-card">
+        <h3 class="serif-font" style="font-size: 1.6rem; color: var(--color-brown); margin-bottom: 1.5rem; border-bottom: 1px dashed rgba(107,143,113,0.18); padding-bottom: 0.8rem; display: flex; align-items: center; gap: 0.5rem;">
+            <span>🛡️ Phishing URL Analysis</span>
+        </h3>
+
+        {% if not phishing or not phishing.reports %}
+        <div style="text-align: center; padding: 1.5rem 1rem;">
+            <div style="font-size: 1.8rem; color: var(--color-forest); margin-bottom: 0.5rem;">✔</div>
+            <h4 class="serif-font" style="font-size: 1.35rem; color: var(--color-forest); margin-bottom: 0.25rem;">No URLs detected</h4>
+            <p style="font-size: 0.95rem; color: var(--color-brown-light); margin: 0;">This email does not contain any links.</p>
+        </div>
+        {% else %}
+        <!-- Top Summary Card -->
+        <div class="phishing-summary-grid">
+            <div class="phishing-summary-col">
+                <div style="font-size: 0.85rem; color: var(--color-brown-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem;">Overall URL Risk</div>
+                <div style="font-family: 'Cormorant Garamond', serif; font-size: 2.8rem; font-weight: 700; color: var(--color-brown); line-height: 1;">
+                    {{ phishing.overall_risk }}<span style="font-size: 1.2rem; color: var(--color-brown-light);"> / 100</span>
+                </div>
+            </div>
+            <div class="phishing-summary-col">
+                <div style="font-size: 0.85rem; color: var(--color-brown-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem;">Risk Level</div>
+                {% set level = phishing.overall_level %}
+                {% if level == 'Safe' %}
+                    <span class="phishing-badge-pill badge-safe" style="background-color: rgba(107,143,113,0.12); color: var(--color-forest-dark); border: 1px solid rgba(107,143,113,0.25); display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.9rem; border-radius: 20px; font-weight: 600; font-size: 0.85rem;">
+                        <span>🟢</span> {{ level|upper }}
+                    </span>
+                {% elif level == 'Low' %}
+                    <span class="phishing-badge-pill badge-low" style="background-color: rgba(79,124,172,0.12); color: #2C5E8A; border: 1px solid rgba(79,124,172,0.25); display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.9rem; border-radius: 20px; font-weight: 600; font-size: 0.85rem;">
+                        <span>🔵</span> {{ level|upper }}
+                    </span>
+                {% elif level == 'Medium' %}
+                    <span class="phishing-badge-pill badge-medium" style="background-color: rgba(220,168,106,0.12); color: var(--color-amber-dark); border: 1px solid rgba(220,168,106,0.25); display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.9rem; border-radius: 20px; font-weight: 600; font-size: 0.85rem;">
+                        <span>🟠</span> {{ level|upper }}
+                    </span>
+                {% elif level == 'High' %}
+                    <span class="phishing-badge-pill badge-high" style="background-color: rgba(199,106,91,0.12); color: var(--color-terracotta-dark); border: 1px solid rgba(199,106,91,0.25); display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.9rem; border-radius: 20px; font-weight: 600; font-size: 0.85rem;">
+                        <span>🔴</span> {{ level|upper }}
+                    </span>
+                {% else %}
+                    <span class="phishing-badge-pill badge-critical" style="background-color: rgba(150,45,34,0.12); color: #962D22; border: 1px solid rgba(150,45,34,0.25); display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.9rem; border-radius: 20px; font-weight: 600; font-size: 0.85rem;">
+                        <span>🚨</span> {{ level|upper }}
+                    </span>
+                {% endif %}
+                <div style="margin-top: 0.75rem; font-size: 0.8rem; color: var(--color-brown-light);">
+                    Highest URL Risk: <strong style="color: var(--color-brown);">{{ phishing.highest_risk }}</strong>
+                </div>
+            </div>
+            <div class="phishing-summary-col">
+                <div style="font-size: 0.85rem; color: var(--color-brown-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem;">URLs Found: {{ phishing.safe_urls + phishing.dangerous_urls }}</div>
+                <div style="display: flex; gap: 0.75rem; align-items: center;">
+                    <div style="background: rgba(107,143,113,0.08); padding: 0.4rem 0.8rem; border-radius: var(--border-radius-sm); border: 1px solid rgba(107,143,113,0.15);">
+                        <div style="font-size: 0.75rem; color: var(--color-brown-light); font-weight: 600;">Safe</div>
+                        <div style="font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; font-weight: 700; color: var(--color-forest); line-height: 1.2;">{{ phishing.safe_urls }}</div>
+                    </div>
+                    <div style="background: rgba(199,106,91,0.08); padding: 0.4rem 0.8rem; border-radius: var(--border-radius-sm); border: 1px solid rgba(199,106,91,0.15);">
+                        <div style="font-size: 0.75rem; color: var(--color-brown-light); font-weight: 600;">Dangerous</div>
+                        <div style="font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; font-weight: 700; color: var(--color-terracotta); line-height: 1.2;">{{ phishing.dangerous_urls }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- URL Cards -->
+        <div class="phishing-url-cards" style="display: flex; flex-direction: column; gap: 1.2rem;">
+            {% for report in phishing.reports %}
+            <div class="phishing-url-card {% if loop.index > 2 %}phishing-url-card-hidden{% endif %}" style="background: var(--card-white); border: 1px solid rgba(107,143,113,0.12); border-radius: var(--border-radius-md); padding: 1.4rem; box-shadow: 0 4px 12px rgba(45, 42, 38, 0.02); {% if loop.index > 2 %}display: none;{% endif %}">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.8rem; border-bottom: 1px solid rgba(107,143,113,0.08); padding-bottom: 0.6rem;">
+                    <div style="font-family: 'Inter', monospace; font-size: 0.95rem; color: var(--color-forest-dark); word-break: break-all; font-weight: 600;">
+                        {{ report.url }}
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0;">
+                        <span style="font-size: 0.8rem; color: var(--color-brown-light); font-weight: 500;">Risk: <strong>{{ report.risk }}</strong></span>
+                        {% set rlevel = report.risk_level %}
+                        {% if rlevel == 'Safe' %}
+                            <span style="background-color: rgba(107,143,113,0.1); color: var(--color-forest-dark); border: 1px solid rgba(107,143,113,0.2); padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                <span>🟢</span> Safe
+                            </span>
+                        {% elif rlevel == 'Low' %}
+                            <span style="background-color: rgba(79,124,172,0.1); color: #2C5E8A; border: 1px solid rgba(79,124,172,0.2); padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                <span>🔵</span> Low
+                            </span>
+                        {% elif rlevel == 'Medium' %}
+                            <span style="background-color: rgba(220,168,106,0.1); color: var(--color-amber-dark); border: 1px solid rgba(220,168,106,0.2); padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                <span>🟠</span> Medium
+                            </span>
+                        {% elif rlevel == 'High' %}
+                            <span style="background-color: rgba(199,106,91,0.1); color: var(--color-terracotta-dark); border: 1px solid rgba(199,106,91,0.2); padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                <span>🔴</span> High
+                            </span>
+                        {% else %}
+                            <span style="background-color: rgba(150,45,34,0.1); color: #962D22; border: 1px solid rgba(150,45,34,0.2); padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                <span>🚨</span> Critical
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr; gap: 0.6rem; font-size: 0.88rem;">
+                    {% if report.reasons %}
+                    <div>
+                        <strong style="color: var(--color-brown); font-size: 0.85rem; display: block; margin-bottom: 0.25rem;">Reasons</strong>
+                        <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.35rem;">
+                            {% for reason in report.reasons %}
+                            <li style="color: var(--color-brown-light); line-height: 1.4; padding-left: 1.2rem; position: relative;">
+                                <span style="position: absolute; left: 0; color: var(--color-terracotta);">✓</span> {{ reason }}
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+                    
+                    <div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-top: 0.4rem; font-size: 0.82rem; background: rgba(45,42,38,0.02); padding: 0.5rem 0.8rem; border-radius: var(--border-radius-sm); border: 1px solid rgba(107,143,113,0.06);">
+                        <div>
+                            <span style="color: var(--color-brown-light);">Confidence:</span>
+                            <strong style="color: var(--color-brown);">{{ report.confidence }}%</strong>
+                        </div>
+                        {% if report.triggered_rules %}
+                        <div style="display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap;">
+                            <span style="color: var(--color-brown-light);">Rules:</span>
+                            {% for rule in report.triggered_rules %}
+                            <span style="background: rgba(114,106,96,0.08); padding: 0.1rem 0.4rem; border-radius: 4px; font-size: 0.75rem; color: var(--color-brown-light);">
+                                {{ rule.split(':')[0] }}
+                            </span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div style="margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px dashed rgba(107,143,113,0.08); display: flex; align-items: center; gap: 0.5rem;">
+                        <span style="color: var(--color-brown-light); font-weight: 500;">Recommendation:</span>
+                        {% if report.risk_level == 'Critical' or report.risk_level == 'High' %}
+                            <span style="color: var(--color-terracotta-dark); font-weight: 700; font-size: 0.88rem;">{{ report.recommendation }}</span>
+                        {% else %}
+                            <span style="color: var(--color-forest-dark); font-weight: 600; font-size: 0.88rem;">{{ report.recommendation }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% if phishing.reports|length > 2 %}
+        <div style="text-align: center; margin-top: 1.2rem;">
+            <button type="button" class="btn btn-outline" id="toggle-phishing-urls-btn" style="padding: 0.5rem 1.5rem; font-size: 0.85rem; font-weight: 600; border-radius: 20px;">
+                Show More
+            </button>
+        </div>
+        {% endif %}
+        {% endif %}
+    </div>
+    <!-- --- End Phishing Detection Integration --- -->
+
+
+    <!-- --- Attachment Security Analysis Card --- -->
+    <div class="card result-simple-card attachment-security-card" style="margin-top: 1.8rem;">
+        <h3 class="serif-font" style="font-size: 1.6rem; color: var(--color-brown); margin-top: 0; margin-bottom: 1.5rem; border-bottom: 1px dashed rgba(107,143,113,0.18); padding-bottom: 0.8rem; display: flex; align-items: center; gap: 0.5rem;">
+            <span>📎 Attachment Security Analysis</span>
+        </h3>
+
+        {% if attachment and attachment.filename %}
+            {% set cat = attachment.category %}
+            {% if cat == 'Document' %}
+                {% set icon = '📄' %}
+            {% elif cat == 'Archive' %}
+                {% set icon = '📦' %}
+            {% elif cat == 'Executable' %}
+                {% set icon = '⚙️' %}
+            {% elif cat == 'Script' %}
+                {% set icon = '📜' %}
+            {% elif cat == 'Image' %}
+                {% set icon = '🖼️' %}
+            {% elif cat == 'Audio' %}
+                {% set icon = '🎵' %}
+            {% elif cat == 'Video' %}
+                {% set icon = '🎥' %}
+            {% else %}
+                {% set icon = '📁' %}
+            {% endif %}
+
+            <!-- Top Summary Grid -->
+            <div class="phishing-summary-grid">
+                <div class="phishing-summary-col">
+                    <div style="font-size: 0.85rem; color: var(--color-brown-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem; text-align: center;">Attachment Name</div>
+                    <div style="font-family: 'Inter', sans-serif; font-size: 1.15rem; font-weight: 700; color: var(--color-brown); line-height: 1.3; word-break: break-all; text-align: center;">
+                        {{ icon }} {{ attachment.filename }}
+                    </div>
+                    <div style="margin-top: 0.5rem; font-size: 0.85rem; color: var(--color-brown-light); text-align: center;">
+                        Category: <strong style="color: var(--color-brown);">{{ attachment.category }}</strong>
+                    </div>
+                </div>
+                
+                <div class="phishing-summary-col">
+                    <div style="font-size: 0.85rem; color: var(--color-brown-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem; text-align: center;">Risk Score</div>
+                    <div style="font-family: 'Cormorant Garamond', serif; font-size: 2.8rem; font-weight: 700; color: var(--color-brown); line-height: 1; text-align: center;">
+                        {{ attachment.risk_score }}<span style="font-size: 1.2rem; color: var(--color-brown-light);"> / 100</span>
+                    </div>
+                </div>
+
+                <div class="phishing-summary-col">
+                    <div style="font-size: 0.85rem; color: var(--color-brown-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem; text-align: center;">Risk Level</div>
+                    {% set level = attachment.risk_level %}
+                    {% if level == 'Safe' %}
+                        <span class="phishing-badge-pill badge-safe" style="background-color: rgba(107,143,113,0.12); color: var(--color-forest-dark); border: 1px solid rgba(107,143,113,0.25); display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.9rem; border-radius: 20px; font-weight: 600; font-size: 0.85rem; justify-content: center;">
+                            <span>🟢</span> {{ level|upper }}
+                        </span>
+                    {% elif level == 'Low' %}
+                        <span class="phishing-badge-pill badge-low" style="background-color: rgba(79,124,172,0.12); color: #2C5E8A; border: 1px solid rgba(79,124,172,0.25); display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.9rem; border-radius: 20px; font-weight: 600; font-size: 0.85rem; justify-content: center;">
+                            <span>🔵</span> {{ level|upper }}
+                        </span>
+                    {% elif level == 'Medium' %}
+                        <span class="phishing-badge-pill badge-medium" style="background-color: rgba(220,168,106,0.12); color: var(--color-amber-dark); border: 1px solid rgba(220,168,106,0.25); display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.9rem; border-radius: 20px; font-weight: 600; font-size: 0.85rem; justify-content: center;">
+                            <span>🟠</span> {{ level|upper }}
+                        </span>
+                    {% elif level == 'High' %}
+                        <span class="phishing-badge-pill badge-high" style="background-color: rgba(199,106,91,0.12); color: var(--color-terracotta-dark); border: 1px solid rgba(199,106,91,0.25); display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.9rem; border-radius: 20px; font-weight: 600; font-size: 0.85rem; justify-content: center;">
+                            <span>🔴</span> {{ level|upper }}
+                        </span>
+                    {% else %}
+                        <span class="phishing-badge-pill badge-critical" style="background-color: rgba(150,45,34,0.12); color: #962D22; border: 1px solid rgba(150,45,34,0.25); display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.9rem; border-radius: 20px; font-weight: 600; font-size: 0.85rem; justify-content: center;">
+                            <span>🚨</span> {{ level|upper }}
+                        </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div style="margin-bottom: 2rem; background: rgba(135,115,90,0.02); padding: 1.2rem; border-radius: var(--border-radius-sm); border: 1px solid rgba(135,115,90,0.08);">
+                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; color: var(--color-brown-light); margin-bottom: 0.5rem;">
+                    <span>Risk Progress Indicator</span>
+                    <span>{{ attachment.risk_score }}%</span>
+                </div>
+                <div style="background: rgba(135,115,90,0.1); border-radius: 10px; height: 10px; overflow: hidden; width: 100%;">
+                    {% set bar_color = '#6b8f71' %}
+                    {% if attachment.risk_level == 'Critical' %}
+                        {% set bar_color = '#962D22' %}
+                    {% elif attachment.risk_level == 'High' %}
+                        {% set bar_color = '#c76a5b' %}
+                    {% elif attachment.risk_level == 'Medium' %}
+                        {% set bar_color = '#dca86a' %}
+                    {% elif attachment.risk_level == 'Low' %}
+                        {% set bar_color = '#4f7cac' %}
+                    {% endif %}
+                    <div class="progress-fill" data-width="{{ attachment.risk_score }}" style="width: {{ attachment.risk_score }}%; height: 100%; border-radius: 10px; background-color: {{ bar_color }}; transition: width 1.2s cubic-bezier(0.25, 0.8, 0.25, 1);"></div>
+                </div>
+                <div style="margin-top: 0.8rem; font-size: 0.9rem; color: var(--color-brown-light); line-height: 1.4;">
+                    Recommendation: <strong style="color: {% if level in ['Critical', 'High'] %}var(--color-terracotta-dark){% else %}var(--color-forest-dark){% endif %};">{{ attachment.recommendation }}</strong>
+                </div>
+            </div>
+
+            <!-- Reasons / Why Flagged -->
+            <div style="border-top: 1px dashed rgba(135,115,90,0.25); padding-top: 1.2rem;">
+                <h4 class="serif-font" style="font-size: 1.15rem; color: var(--color-brown); margin-top: 0; margin-bottom: 0.8rem;">Why this attachment was flagged</h4>
+                {% if attachment.reasons %}
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.6rem;">
+                        {% for reason in attachment.reasons %}
+                            <span style="background-color: rgba(199,106,91,0.06); color: var(--color-terracotta-dark); border: 1px solid rgba(199,106,91,0.18); padding: 0.4rem 1rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem; box-shadow: 0 2px 5px rgba(199,106,91,0.02);">
+                                ⚠️ {{ reason }}
+                            </span>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p style="font-size: 0.9rem; color: var(--color-brown-light); margin: 0; font-style: italic; display: flex; align-items: center; gap: 0.4rem;">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="var(--color-forest)" style="flex-shrink:0;"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                        No suspicious attachment characteristics detected.
+                    </p>
+                {% endif %}
+            </div>
+
+        {% else %}
+            <!-- No Attachment Empty State -->
+            <div style="text-align: center; padding: 2rem 1rem;">
+                <div style="font-size: 2.2rem; color: var(--color-brown-light); opacity: 0.6; margin-bottom: 0.5rem;">📎</div>
+                <h4 class="serif-font" style="font-size: 1.35rem; color: var(--color-brown); margin-bottom: 0.25rem;">No attachment uploaded</h4>
+                <p style="font-size: 0.95rem; color: var(--color-brown-light); margin: 0;">No analysis required.</p>
+            </div>
+        {% endif %}
+    </div>
+
 
     <!-- ⑤ AI Reasons — natural-language explanation list -->
     {% if reasons %}
@@ -171,5 +882,361 @@
             <span>Thank you for helping us improve!</span>
         </div>
     </div>
+
+    <!-- Developer Debug Panel (XAI Contribution Analysis) -->
+    {% if config.get('SHOW_DEBUG_PANEL') or config.get('DEBUG_XAI') %}
+    <div class="card debug-panel-card" style="margin-top: 2rem; border: 2px dashed var(--color-terracotta); background-color: rgba(199, 106, 91, 0.03); border-radius: var(--border-radius); padding: 1.5rem; text-align: left;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--color-terracotta); padding-bottom: 0.5rem; margin-bottom: 1.5rem;">
+            <h3 class="serif-font" style="font-size: 1.4rem; color: var(--color-terracotta); margin: 0;">Developer Debug Panel (XAI Contribution Analysis)</h3>
+            <span style="background-color: var(--color-terracotta); color: white; padding: 0.2rem 0.6rem; border-radius: 4px; font-family: 'Inter', sans-serif; font-size: 0.75rem; font-weight: bold;">DEBUG_XAI=True</span>
+        </div>
+
+        {% if debug_info %}
+            <!-- Potential False Positive Warning -->
+            {% if debug_info.potential_false_positive == 'Yes' %}
+            <div style="background-color: rgba(199, 106, 91, 0.12); border-left: 4px solid var(--color-terracotta); padding: 1rem; margin-bottom: 1.5rem; border-radius: var(--border-radius-sm); color: var(--color-brown);">
+                <div style="display: flex; align-items: center; gap: 0.5rem; font-weight: bold; margin-bottom: 0.25rem;">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="var(--color-terracotta)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                    <span>⚠️ Potential False Positive Warning</span>
+                </div>
+                <p style="margin: 0; font-size: 0.85rem; line-height: 1.4;">
+                    <strong>Alert:</strong> This email contains a verified trusted domain URL, lacks typical urgency or promotional heuristic flags, and has a safe sender domain, but has been classified as Spam with high confidence by the machine learning model.
+                </p>
+            </div>
+            {% endif %}
+
+            <!-- Probabilities and Decision Trace Grid -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <!-- Probabilities -->
+                <div style="background: white; border: 1px solid rgba(135,115,90,0.2); padding: 1rem; border-radius: var(--border-radius-sm);">
+                    <h4 style="margin-top: 0; color: var(--color-brown); font-size: 1rem; border-bottom: 1px solid rgba(135,115,90,0.1); padding-bottom: 0.25rem;">ML Probabilities</h4>
+                    <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem;">
+                        <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
+                            <span>Spam Probability:</span>
+                            <strong style="color: var(--color-terracotta);">{{ (debug_info.spam_probability * 100)|round(2) }}%</strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
+                            <span>Ham Probability:</span>
+                            <strong style="color: var(--color-forest);">{{ (debug_info.ham_probability * 100)|round(2) }}%</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Decision Trace -->
+                <div style="background: white; border: 1px solid rgba(135,115,90,0.2); padding: 1rem; border-radius: var(--border-radius-sm);">
+                    <h4 style="margin-top: 0; color: var(--color-brown); font-size: 1rem; border-bottom: 1px solid rgba(135,115,90,0.1); padding-bottom: 0.25rem;">Final Decision Trace</h4>
+                    <div style="display: flex; flex-direction: column; align-items: center; gap: 0.3rem; margin-top: 0.5rem; font-size: 0.85rem;">
+                        <div style="display: flex; justify-content: space-between; width: 100%;">
+                            <span>Raw ML Spam Prob:</span>
+                            <strong>{{ (debug_info.spam_probability)|round(4) }}</strong>
+                        </div>
+                        <div style="color: var(--color-brown-light); font-weight: bold;">↓</div>
+                        <div style="display: flex; justify-content: space-between; width: 100%;">
+                            <span>Sensitivity Threshold:</span>
+                            <strong>{{ debug_info.threshold|round(2) }}</strong>
+                        </div>
+                        <div style="color: var(--color-brown-light); font-weight: bold;">↓</div>
+                        <div style="display: flex; justify-content: space-between; width: 100%; font-weight: bold;">
+                            <span>Final Prediction:</span>
+                            <span style="color: {% if prediction == 'spam' %}var(--color-terracotta){% else %}var(--color-forest){% endif %};">{{ prediction|upper }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Heuristic Scores -->
+            <div style="background: white; border: 1px solid rgba(135,115,90,0.2); padding: 1rem; border-radius: var(--border-radius-sm); margin-bottom: 1.5rem;">
+                <h4 style="margin-top: 0; color: var(--color-brown); font-size: 1rem; border-bottom: 1px solid rgba(135,115,90,0.1); padding-bottom: 0.25rem;">Gateway Heuristic Scores</h4>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 0.75rem; font-size: 0.85rem;">
+                    <div>
+                        <span style="color: var(--color-brown-light);">URL Score:</span>
+                        <strong style="float: right;">{{ debug_info.heuristic_scores.url_score }}</strong>
+                    </div>
+                    <div>
+                        <span style="color: var(--color-brown-light);">Uppercase Score:</span>
+                        <strong style="float: right;">{{ debug_info.heuristic_scores.uppercase_score|round(1) }}</strong>
+                    </div>
+                    <div>
+                        <span style="color: var(--color-brown-light);">Urgency Score:</span>
+                        <strong style="float: right;">{{ debug_info.heuristic_scores.urgency_score }}</strong>
+                    </div>
+                    <div>
+                        <span style="color: var(--color-brown-light);">Promotion Score:</span>
+                        <strong style="float: right;">{{ debug_info.heuristic_scores.promotion_score }}</strong>
+                    </div>
+                    <div>
+                        <span style="color: var(--color-brown-light);">Sender Score:</span>
+                        <strong style="float: right;">{{ debug_info.heuristic_scores.sender_score }}</strong>
+                    </div>
+                    <div>
+                        <span style="color: var(--color-brown-light);">Behavior Score:</span>
+                        <strong style="float: right;">{{ debug_info.heuristic_scores.behavior_score }}</strong>
+                    </div>
+                </div>
+                <div style="margin-top: 0.75rem; font-size: 0.8rem; color: var(--color-brown-light); border-top: 1px dashed rgba(135,115,90,0.15); padding-top: 0.5rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
+                    <span>Trusted Domain Status: <strong>{{ debug_info.trusted_domain_status }}</strong></span>
+                    <span>Processing Mode: <strong>{{ debug_info.processing_mode_display or 'Attachment Analysis' }}</strong></span>
+                    <span>Potential False Positive: <strong style="color: {% if debug_info.potential_false_positive == 'Yes' %}var(--color-terracotta){% else %}inherit{% endif %};">{{ debug_info.potential_false_positive }}</strong></span>
+                </div>
+                <div style="margin-top: 0.5rem; font-size: 0.8rem; color: var(--color-brown-light); border-top: 1px dashed rgba(135,115,90,0.15); padding-top: 0.5rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                    <div>Sender Domain: <strong style="color: var(--color-brown);">{{ debug_info.sender_domain or 'None' }}</strong></div>
+                    <div>Trusted Sender: <strong style="color: {% if debug_info.trusted_sender == 'Yes' %}var(--color-forest){% else %}var(--color-terracotta){% endif %};">{{ debug_info.trusted_sender }}</strong></div>
+                    <div>Extracted URLs Count: <strong style="color: var(--color-brown);">{{ debug_info.extracted_urls_count }}</strong></div>
+                    <div>Detected URLs: <strong style="color: var(--color-brown);">{{ debug_info.detected_urls|join(', ') or 'None' }}</strong></div>
+                    <div style="grid-column: span 2;">Ignored Email Addresses: <strong style="color: var(--color-brown);">{{ debug_info.ignored_emails|join(', ') or 'None' }}</strong></div>
+                </div>
+            </div>
+
+            <!-- Confidence Calibration Details inside Developer Debug Panel -->
+            {% if calibration %}
+            <div style="background: white; border: 1px solid rgba(135,115,90,0.2); padding: 1rem; border-radius: var(--border-radius-sm); margin-bottom: 1.5rem;">
+                <h4 style="margin-top: 0; color: var(--color-brown); font-size: 1rem; border-bottom: 1px solid rgba(135,115,90,0.1); padding-bottom: 0.25rem;">Intelligent Confidence Calibration Details</h4>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 0.75rem; font-size: 0.85rem; margin-bottom: 1rem;">
+                    <div>
+                        <span style="color: var(--color-brown-light);">Original Spam Prob:</span>
+                        <strong style="float: right;">{{ (calibration.original_probability)|round(4) }}</strong>
+                    </div>
+                    <div>
+                        <span style="color: var(--color-brown-light);">Calibrated Spam Prob:</span>
+                        <strong style="float: right; color: {% if calibration.calibrated_probability < 0.5 %}var(--color-forest){% else %}var(--color-terracotta){% endif %};">{{ (calibration.calibrated_probability)|round(4) }}</strong>
+                    </div>
+                    <div>
+                        <span style="color: var(--color-brown-light);">Confidence Reduction:</span>
+                        <strong style="float: right; color: var(--color-forest);">{{ (calibration.confidence_adjustment * 100)|round(1) }}%</strong>
+                    </div>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; border-top: 1px dashed rgba(135,115,90,0.15); padding-top: 0.75rem; font-size: 0.85rem;">
+                    <div>
+                        <div style="font-weight: bold; color: var(--color-brown); margin-bottom: 0.4rem;">Applied Rules:</div>
+                        {% if calibration.applied_rules %}
+                            <ul style="margin: 0; padding-left: 1.2rem; color: var(--color-brown-light);">
+                                {% for r in calibration.applied_rules %}
+                                    <li><strong>{{ r.rule }}</strong> ({{ (r.reduction*100)|round(0) }}%)</li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <span style="color: var(--color-brown-light); font-style: italic;">None</span>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <div style="font-weight: bold; color: var(--color-brown); margin-bottom: 0.4rem;">Skipped/Not Applied Rules:</div>
+                        {% if calibration.skipped_rules %}
+                            <ul style="margin: 0; padding-left: 1.2rem; color: var(--color-brown-light);">
+                                {% for r in calibration.skipped_rules %}
+                                    <li>{{ r }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <span style="color: var(--color-brown-light); font-style: italic;">None</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Context-Aware Security Engine Rule Trace -->
+            {% if security_summary and security_summary.rule_trace %}
+            <div style="background: white; border: 1px solid rgba(135,115,90,0.2); padding: 1.2rem; border-radius: var(--border-radius-sm); margin-bottom: 1.5rem; text-align: left;">
+                <details style="cursor: pointer; width: 100%;">
+                    <summary style="font-weight: bold; color: var(--color-brown); font-size: 1.05rem; outline: none; display: flex; align-items: center; justify-content: space-between;">
+                        <span style="display: flex; align-items: center; gap: 0.4rem;">⚙️ Context-Aware Security Engine Rule Trace</span>
+                        <span style="font-size: 0.85rem; color: var(--color-brown-light); font-weight: normal;">(Click to expand)</span>
+                    </summary>
+                    <div style="margin-top: 1rem; font-size: 0.88rem; border-top: 1px dashed rgba(135,115,90,0.15); padding-top: 1rem; cursor: default;">
+                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-bottom: 1.2rem;">
+                            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(135,115,90,0.08); padding-bottom: 0.4rem;">
+                                <span style="color: var(--color-brown-light);">Base Score:</span>
+                                <strong style="color: var(--color-brown);">{{ security_summary.rule_trace.base_score }}</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(135,115,90,0.08); padding-bottom: 0.4rem;">
+                                <span style="color: var(--color-brown-light);">Unclamped Score:</span>
+                                <strong style="color: var(--color-brown);">{{ security_summary.rule_trace.unclamped_score }}</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(135,115,90,0.08); padding-bottom: 0.4rem;">
+                                <span style="color: var(--color-brown-light);">Total Trust Points:</span>
+                                <strong style="color: var(--color-forest);">+{{ security_summary.rule_trace.total_trust }}</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(135,115,90,0.08); padding-bottom: 0.4rem;">
+                                <span style="color: var(--color-brown-light);">Total Risk Points:</span>
+                                <strong style="color: var(--color-terracotta);">-{{ security_summary.rule_trace.total_risk }}</strong>
+                            </div>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                            <div>
+                                <div style="font-weight: bold; color: var(--color-forest); margin-bottom: 0.5rem;">Trust Calculations (+):</div>
+                                {% if security_summary.rule_trace.trust_calculation %}
+                                    <ul style="margin: 0; padding-left: 1.2rem; color: var(--color-brown-light); line-height: 1.5;">
+                                        {% for t in security_summary.rule_trace.trust_calculation %}
+                                            <li>{{ t }}</li>
+                                        {% endfor %}
+                                    </ul>
+                                {% else %}
+                                    <span style="color: var(--color-brown-light); font-style: italic;">None</span>
+                                {% endif %}
+                            </div>
+                            <div>
+                                <div style="font-weight: bold; color: var(--color-terracotta); margin-bottom: 0.5rem;">Risk Calculations (-):</div>
+                                {% if security_summary.rule_trace.risk_calculation %}
+                                    <ul style="margin: 0; padding-left: 1.2rem; color: var(--color-brown-light); line-height: 1.5;">
+                                        {% for r in security_summary.rule_trace.risk_calculation %}
+                                            <li>{{ r }}</li>
+                                        {% endfor %}
+                                    </ul>
+                                {% else %}
+                                    <span style="color: var(--color-brown-light); font-style: italic;">None</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </details>
+            </div>
+            {% endif %}
+
+            <!-- Attachment Diagnostics inside Developer Debug Panel -->
+            {% if attachment %}
+            <div style="background: white; border: 1px solid rgba(135,115,90,0.2); padding: 1.2rem; border-radius: var(--border-radius-sm); margin-bottom: 1.5rem; text-align: left;">
+                <details style="cursor: pointer; width: 100%;">
+                    <summary style="font-weight: bold; color: var(--color-brown); font-size: 1.05rem; outline: none; display: flex; align-items: center; justify-content: space-between;">
+                        <span style="display: flex; align-items: center; gap: 0.4rem;">⚙️ Attachment Diagnostics</span>
+                        <span style="font-size: 0.85rem; color: var(--color-brown-light); font-weight: normal;">(Click to expand)</span>
+                    </summary>
+                    <div style="margin-top: 1rem; font-size: 0.88rem; border-top: 1px dashed rgba(135,115,90,0.15); padding-top: 1rem; cursor: default;">
+                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-bottom: 1.2rem;">
+                            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(135,115,90,0.08); padding-bottom: 0.4rem;">
+                                <span style="color: var(--color-brown-light);">Detected Extension:</span>
+                                <strong style="font-family: monospace; color: var(--color-brown);">{{ attachment.extension or "None" }}</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(135,115,90,0.08); padding-bottom: 0.4rem;">
+                                <span style="color: var(--color-brown-light);">Category:</span>
+                                <strong style="color: var(--color-brown);">{{ attachment.category }}</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(135,115,90,0.08); padding-bottom: 0.4rem;">
+                                <span style="color: var(--color-brown-light);">Base Risk:</span>
+                                <strong style="color: var(--color-brown);">
+                                    {% if attachment.category == 'Executable' %}95
+                                    {% elif attachment.category == 'Script' %}90
+                                    {% elif attachment.category == 'Document' and (attachment.extension in ['.docm', '.xlsm', '.pptm']) %}80
+                                    {% elif attachment.category == 'Document' %}0
+                                    {% elif attachment.category == 'Archive' and attachment.extension == '.iso' %}75
+                                    {% elif attachment.category == 'Archive' %}45
+                                    {% elif attachment.category == 'Unknown' %}25
+                                    {% else %}0
+                                    {% endif %}
+                                </strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(135,115,90,0.08); padding-bottom: 0.4rem;">
+                                <span style="color: var(--color-brown-light);">Final Risk:</span>
+                                <strong style="color: var(--color-brown);">{{ attachment.risk_score }} / 100</strong>
+                            </div>
+                        </div>
+                        
+                        <div style="margin-bottom: 1.2rem;">
+                            <div style="font-weight: bold; color: var(--color-brown); margin-bottom: 0.5rem;">Triggered Rules:</div>
+                            {% if attachment.reasons %}
+                                <ul style="margin: 0; padding-left: 1.2rem; color: var(--color-brown-light); display: flex; flex-direction: column; gap: 0.3rem;">
+                                    {% for r in attachment.reasons %}
+                                        <li>{{ r }}</li>
+                                    {% endfor %}
+                                </ul>
+                            {% else %}
+                                <span style="color: var(--color-brown-light); font-style: italic;">None</span>
+                            {% endif %}
+                        </div>
+
+                        <div style="margin-bottom: 1.2rem; display: flex; align-items: center; gap: 0.5rem;">
+                            <span style="color: var(--color-brown-light); font-weight: bold;">Recommendation:</span>
+                            <span style="color: var(--color-brown); font-weight: 500;">{{ attachment.recommendation }}</span>
+                        </div>
+
+                        <div>
+                            <div style="font-weight: bold; color: var(--color-brown); margin-bottom: 0.5rem;">Raw JSON:</div>
+                            <pre style="background: rgba(135,115,90,0.05); padding: 0.75rem; border-radius: var(--border-radius-sm); font-family: monospace; overflow-x: auto; margin: 0; white-space: pre-wrap; word-break: break-all; color: var(--color-brown);">{{ attachment|tojson(indent=2) }}</pre>
+                        </div>
+                    </div>
+                </details>
+            </div>
+            {% endif %}
+
+            <!-- Threat Factor Calculation Trace -->
+            {% if debug_info.threat_factor_trace %}
+            <div style="background: white; border: 1px solid rgba(135,115,90,0.2); padding: 1.2rem; border-radius: var(--border-radius-sm); margin-bottom: 1.5rem; text-align: left;">
+                <details style="cursor: pointer; width: 100%;">
+                    <summary style="font-weight: bold; color: var(--color-brown); font-size: 1.05rem; outline: none; display: flex; align-items: center; justify-content: space-between;">
+                        <span style="display: flex; align-items: center; gap: 0.4rem;">⚙️ Threat Factor Calculation Trace</span>
+                        <span style="font-size: 0.85rem; color: var(--color-brown-light); font-weight: normal;">(Click to expand)</span>
+                    </summary>
+                    <div style="margin-top: 1rem; font-size: 0.88rem; border-top: 1px dashed rgba(135,115,90,0.15); padding-top: 1rem; cursor: default;">
+                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+                            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(135,115,90,0.08); padding-bottom: 0.4rem;">
+                                <span style="color: var(--color-brown-light);">Urgency Score Source:</span>
+                                <strong style="color: var(--color-brown);">{{ debug_info.threat_factor_trace.urgency_source }}</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(135,115,90,0.08); padding-bottom: 0.4rem;">
+                                <span style="color: var(--color-brown-light);">Sender Trust:</span>
+                                <strong style="color: var(--color-brown);">{{ debug_info.threat_factor_trace.sender_trust }}</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(135,115,90,0.08); padding-bottom: 0.4rem;">
+                                <span style="color: var(--color-brown-light);">URL Risk:</span>
+                                <strong style="color: var(--color-brown);">{{ debug_info.threat_factor_trace.url_risk }}</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(135,115,90,0.08); padding-bottom: 0.4rem;">
+                                <span style="color: var(--color-brown-light);">Attachment Risk:</span>
+                                <strong style="color: var(--color-brown);">{{ debug_info.threat_factor_trace.attachment_risk }}</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(135,115,90,0.08); padding-bottom: 0.4rem;">
+                                <span style="color: var(--color-brown-light);">Behavior Score:</span>
+                                <strong style="color: var(--color-brown);">{{ debug_info.threat_factor_trace.behavior_score }}%</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(135,115,90,0.08); padding-bottom: 0.4rem;">
+                                <span style="color: var(--color-brown-light);">Promotion Keywords:</span>
+                                <strong style="color: var(--color-brown);">
+                                    {% if debug_info.threat_factor_trace.promo_keywords %}
+                                        {{ debug_info.threat_factor_trace.promo_keywords|join(', ') }}
+                                    {% else %}
+                                        None
+                                    {% endif %}
+                                </strong>
+                            </div>
+                        </div>
+                    </div>
+                </details>
+            </div>
+            {% endif %}
+
+            <!-- Top Contributing Features Table -->
+            <div style="background: white; border: 1px solid rgba(135,115,90,0.2); padding: 1rem; border-radius: var(--border-radius-sm);">
+                <h4 style="margin-top: 0; color: var(--color-brown); font-size: 1rem; border-bottom: 1px solid rgba(135,115,90,0.1); padding-bottom: 0.5rem; margin-bottom: 0.75rem;">Top Contributing Features (Towards Spam Prediction)</h4>
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left; font-family: monospace;">
+                        <thead>
+                            <tr style="border-bottom: 2px solid rgba(135,115,90,0.2); color: var(--color-brown);">
+                                <th style="padding: 0.5rem 0.25rem;">Word / Feature</th>
+                                <th style="padding: 0.5rem 0.25rem; text-align: right;">TF-IDF Value</th>
+                                <th style="padding: 0.5rem 0.25rem; text-align: right;">Log Prob Contribution</th>
+                                <th style="padding: 0.5rem 0.25rem; text-align: right;">Contribution Weight</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for feat in debug_info.top_features %}
+                            <tr style="border-bottom: 1px solid rgba(135,115,90,0.1); color: var(--color-brown-light);">
+                                <td style="padding: 0.4rem 0.25rem; font-weight: bold; color: var(--color-brown);">{{ feat.word }}</td>
+                                <td style="padding: 0.4rem 0.25rem; text-align: right;">{{ feat.tfidf|round(4) }}</td>
+                                <td style="padding: 0.4rem 0.25rem; text-align: right;">{{ feat.log_prob_contrib|round(4) }}</td>
+                                <td style="padding: 0.4rem 0.25rem; text-align: right; font-weight: bold; color: {% if feat.weight > 0 %}var(--color-terracotta){% else %}var(--color-forest){% endif %};">
+                                    {{ feat.weight|round(4) }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% else %}
+            <p style="font-family: 'Inter', sans-serif; font-size: 0.9rem; color: var(--color-brown-light);">Debug information not loaded. Please re-run classification.</p>
+        {% endif %}
+    </div>
+    {% endif %}
 
 </div>

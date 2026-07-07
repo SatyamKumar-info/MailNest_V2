@@ -54,10 +54,6 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!file) return;
         
         const extension = file.name.split('.').pop().toLowerCase();
-        if (extension !== 'txt' && extension !== 'csv') {
-            showFlashToast("Unsupported file format. Please upload .txt or .csv files.", "error");
-            return;
-        }
         
         if (file.size > 2 * 1024 * 1024) {
             showFlashToast("File is too large. Size limit is 2MB.", "error");
@@ -68,11 +64,15 @@ document.addEventListener('DOMContentLoaded', function() {
         fileNameSpan.textContent = `${file.name} (${formatBytes(file.size)})`;
         fileDetails.style.display = 'flex';
         
-        // Clear text input since file is preferred
         if (messageInput) {
-            messageInput.value = "";
-            messageInput.disabled = true;
-            messageInput.placeholder = "File attached. Clear file to type manually...";
+            if (extension === 'txt' || extension === 'csv') {
+                messageInput.value = "";
+                messageInput.disabled = true;
+                messageInput.placeholder = "File attached (Email Import). Clear file to type manually...";
+            } else {
+                messageInput.disabled = false;
+                messageInput.placeholder = "Type or paste the email contents here to analyze...";
+            }
         }
     }
     

@@ -76,7 +76,17 @@ def analyze_spam_indicators(text):
     
     # 2. Suspicious links & shortened URLs
     link_pattern = r'(https?://\S+|www\.\S+|\b\S+\.(?:com|net|org|biz|info)\b|bit\.ly/\S+|tinyurl\.com/\S+|t\.co/\S+)'
-    detected_links = list(set(re.findall(link_pattern, text.lower())))
+    raw_links = re.findall(link_pattern, text.lower())
+    detected_links = []
+    for link in raw_links:
+        cleaned = link
+        while cleaned and cleaned[-1] in '.,;:!?)"\'':
+            cleaned = cleaned[:-1]
+        while cleaned and cleaned[0] in '("':
+            cleaned = cleaned[1:]
+        if '@' not in cleaned and cleaned:
+            detected_links.append(cleaned)
+    detected_links = list(set(detected_links))
     
     # 3. Urgency words
     urgency_list = ['now', 'immediately', 'today', 'hurry', 'act fast', 'deadline', 'expires', 'instant']
@@ -228,6 +238,184 @@ def explain_prediction(text, model, vectorizer):
         "promotional_flags": analysis['promotional_flags'],
         "highlighted_words": highlighted_words
     }
+
+
+def get_nb_debug_info(text, model, vectorizer, sensitivity=0.5, threat_scores=None, phishing_result=None, security_report=None, sender=None, attachment_result=None):
+    """
+    Constructs the full developer debug details, including ML Naive Bayes contributions,
+    heuristic scores, decision trace, and potential false positive flag.
+    """
+    expected_features = getattr(model, "n_features_in_", 0)
+    if expected_features > 5000:
+        cleaned_text = clean_text_for_inference(text)
+        X_tfidf = vectorizer.transform([cleaned_text])
+        
+        analysis = analyze_spam_indicators(text)
+        url_count = len(analysis['detected_links'])
+        uppercase_ratio = analysis['uppercase_ratio']
+        exclamation_count = analysis['exclamation_count']
+        text_length = len(text)
+        word_count = len(text.split())
+        
+        import numpy as np
+        import scipy.sparse as sp
+        handcrafted = np.array([[url_count, uppercase_ratio, exclamation_count, text_length, word_count]])
+        handcrafted_sparse = sp.csr_matrix(handcrafted)
+        X_test = sp.hstack([X_tfidf, handcrafted_sparse], format='csr')
+    else:
+        X_test = vectorizer.transform([text])
+        
+    probs = model.predict_proba(X_test)[0]
+    prob_ham = float(probs[0])
+    prob_spam = float(probs[1])
+    
+    feature_names = list(vectorizer.get_feature_names_out())
+    if expected_features > len(feature_names):
+        feature_names += ["url_count", "uppercase_ratio", "exclamation_count", "text_length", "word_count"]
+        
+    coo = X_test.tocoo()
+    contributions = []
+    
+    for idx, val in zip(coo.col, coo.data):
+        if idx >= len(feature_names):
+            continue
+        word = feature_names[idx]
+        log_prob_spam = float(model.feature_log_prob_[1, idx])
+        log_prob_ham = float(model.feature_log_prob_[0, idx])
+        log_prob_contrib = float(val * log_prob_spam)
+        weight = float(val * (log_prob_spam - log_prob_ham))
+        
+        contributions.append({
+            "word": word,
+            "tfidf": float(val),
+            "log_prob_contrib": log_prob_contrib,
+            "weight": weight
+        })
+        
+    contributions.sort(key=lambda x: x["weight"], reverse=True)
+    top_15 = contributions[:15]
+    
+    t_scores = threat_scores or {}
+    urgency_val = float(t_scores.get('urgency', 12.0))
+    promo_val = float(t_scores.get('promo', 10.0))
+    domain_val = float(t_scores.get('domain', 15.0))
+    
+    p_result = phishing_result or {}
+    url_risk = float(p_result.get('overall_risk', 0.0))
+    
+    sec_report = security_report or {}
+    behavior_score = float(sec_report.get('risk_breakdown', {}).get('behavior', 0.0))
+    
+    letters = re.sub(r'[^a-zA-Z]', '', text)
+    uppercase_ratio = 0.0
+    if len(letters) > 15:
+        uppercase = sum(1 for c in letters if c.isupper())
+        uppercase_ratio = uppercase / len(letters)
+    uppercase_score = min(45.0, (uppercase_ratio - 0.30) * 100) if uppercase_ratio > 0.30 else 0.0
+    
+    trusted_domain_status = False
+    if phishing_result and phishing_result.get('reports'):
+        for rep in phishing_result['reports']:
+            if rep.get('trusted_domain', {}).get('trusted'):
+                trusted_domain_status = True
+                break
+                
+    no_urgency = (urgency_val <= 20)
+    no_promo = (promo_val <= 15)
+    no_suspicious_domain = (domain_val <= 30)
+    
+    is_false_positive = (
+        trusted_domain_status and
+        no_urgency and
+        no_promo and
+        no_suspicious_domain and
+        (prob_spam >= 0.70)
+    )
+    sender_domain = ""
+    trusted_sender = "No"
+    if sender:
+        if "@" in sender:
+            sender_domain = sender.split("@")[-1].strip().lower()
+        else:
+            sender_domain = sender.strip().lower()
+        if sender_domain:
+            from sender_reputation import is_trusted_sender
+            trusted_sender = "Yes" if is_trusted_sender(sender_domain) else "No"
+
+    from entity_extractor import extract_urls, extract_emails
+    clean_urls = extract_urls(text)
+    extracted_urls_count = len(clean_urls)
+    ignored_emails = extract_emails(text)
+    threshold = float(1.0 - sensitivity)
+
+    # Build threat_factor_trace
+    urgency_words = ['urgent', 'immediate', 'act now', 'expires', 'fast', 'quick', 'hurry', 'limited time', 'now', 'instant']
+    urgency_keywords_count = sum(text.lower().count(w) for w in urgency_words)
+    has_urgency_modifiers = any(w in text.lower() for w in ['deadline', 'warning', 'critical'])
+    urgency_source_str = f"Found {urgency_keywords_count} urgency keywords"
+    if has_urgency_modifiers:
+        urgency_source_str += " + urgency modifier ('deadline'/'warning'/'critical' fallback)"
+    urgency_source_str += f" (mapped to {int(t_scores.get('urgency', 0))}%)"
+
+    promo_words = ['free', 'cash', 'prize', 'win', 'promo', 'claim', 'offer', 'discount', 'reward', 'money', 'bonus', 'gift']
+    found_promo_words = [w for w in promo_words if w in text.lower()]
+    
+    sender_trust_str = "Unknown"
+    if sender:
+        from sender_reputation import is_trusted_sender
+        sender_clean = sender.strip().lower()
+        if '@' in sender_clean:
+            sender_dom = sender_clean.split('@')[-1]
+        else:
+            sender_dom = sender_clean
+        if is_trusted_sender(sender_dom):
+            sender_trust_str = f"Trusted ({sender_dom})"
+        else:
+            sender_trust_str = f"Untrusted ({sender_dom})"
+            
+    highest_url_risk = 0
+    url_risk_level = "Safe"
+    if p_result and p_result.get('reports'):
+        highest_url_risk = p_result.get('highest_risk', 0)
+        url_risk_level = p_result.get('overall_level', 'Safe')
+    url_risk_str = f"Highest Risk Score: {highest_url_risk} ({url_risk_level})"
+    
+    attachment_risk_str = "No attachment"
+    if attachment_result and attachment_result.get('filename'):
+        attachment_risk_str = f"Risk Score: {attachment_result.get('risk_score', 0)} ({attachment_result.get('risk_level', 'Safe')})"
+        
+    threat_factor_trace = {
+        "urgency_source": urgency_source_str,
+        "promo_keywords": found_promo_words,
+        "sender_trust": sender_trust_str,
+        "url_risk": url_risk_str,
+        "attachment_risk": attachment_risk_str,
+        "behavior_score": behavior_score
+    }
+
+    return {
+        "spam_probability": prob_spam,
+        "ham_probability": prob_ham,
+        "top_features": top_15,
+        "heuristic_scores": {
+            "url_score": url_risk,
+            "uppercase_score": uppercase_score,
+            "urgency_score": urgency_val,
+            "promotion_score": promo_val,
+            "sender_score": domain_val,
+            "behavior_score": behavior_score
+        },
+        "threshold": threshold,
+        "trusted_domain_status": "Yes" if trusted_domain_status else "No",
+        "potential_false_positive": "Yes" if is_false_positive else "No",
+        "sender_domain": sender_domain,
+        "trusted_sender": trusted_sender,
+        "extracted_urls_count": extracted_urls_count,
+        "detected_urls": clean_urls,
+        "ignored_emails": ignored_emails,
+        "threat_factor_trace": threat_factor_trace
+    }
+
 
 def main():
     print("="*60)

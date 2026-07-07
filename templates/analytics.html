@@ -86,11 +86,14 @@
 {% endblock %}
 
 {% block scripts %}
+<script id="pie-chart-data" type="application/json">{{ pie_chart|tojson }}</script>
+<script id="bar-chart-data" type="application/json">{{ bar_chart|tojson }}</script>
+<script id="line-chart-data" type="application/json">{{ line_chart|tojson }}</script>
 <script>
     window.MailNestAnalytics = {
-        pieChart: {{ pie_chart|tojson }},
-        barChart: {{ bar_chart|tojson }},
-        lineChart: {{ line_chart|tojson }}
+        pieChart: JSON.parse(document.getElementById('pie-chart-data').textContent),
+        barChart: JSON.parse(document.getElementById('bar-chart-data').textContent),
+        lineChart: JSON.parse(document.getElementById('line-chart-data').textContent)
     };
 </script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

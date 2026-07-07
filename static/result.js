@@ -30,6 +30,26 @@ function bindResultCardControls() {
         });
     }
 
+    // Phishing URLs toggle
+    const togglePhishingBtn = document.getElementById('toggle-phishing-urls-btn');
+    if (togglePhishingBtn) {
+        togglePhishingBtn.addEventListener('click', function() {
+            const hiddenCards = document.querySelectorAll('.phishing-url-card-hidden');
+            const isCollapsed = togglePhishingBtn.textContent.trim() === 'Show More';
+            if (isCollapsed) {
+                hiddenCards.forEach(card => {
+                    card.style.display = 'block';
+                });
+                togglePhishingBtn.textContent = 'Show Less';
+            } else {
+                hiddenCards.forEach(card => {
+                    card.style.display = 'none';
+                });
+                togglePhishingBtn.textContent = 'Show More';
+            }
+        });
+    }
+
     // Indicator badge → highlighted word glow matching
     const badges         = document.querySelectorAll('.indicators-list .badge, .chips-list .chip-pill');
     const highlightMarks = document.querySelectorAll('.email-preview-display mark');

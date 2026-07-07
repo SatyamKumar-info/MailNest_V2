@@ -337,3 +337,615 @@ def test_scoped_user_history(client, db_conn):
     assert res_a.status_code == 200
     assert b'This is user A classification text' in res_a.data
     assert b'Hello from user B' not in res_a.data
+
+
+def test_predict_phishing_integration(client):
+    """Verifies that the /predict route integrates phishing detector outputs correctly."""
+    # 1. URL present case (dangerous + safe)
+    response = client.post('/predict', data=dict(
+        sender='scam@deals.com',
+        subject='Urgent account update',
+        message='Go to https://paypa1.com/login and verify your credentials. Also see https://google.com for info.'
+    ), headers={'X-Requested-With': 'XMLHttpRequest'})
+    
+    assert response.status_code == 200
+    data = response.get_json()
+    assert 'phishing' in data
+    phish = data['phishing']
+    assert phish['overall_risk'] > 0
+    assert phish['overall_level'] != 'Safe'
+    assert phish['safe_urls'] == 1       # https://google.com is Safe (scam@deals.com is filtered out)
+    assert phish['dangerous_urls'] == 1  # https://paypa1.com/login is Dangerous
+    assert len(phish['reports']) == 2
+    
+    # 2. No URL case
+    response_no_url = client.post('/predict', data=dict(
+        message='Hey Clara, let us meet for lunch tomorrow at 12.'
+    ), headers={'X-Requested-With': 'XMLHttpRequest'})
+    
+    assert response_no_url.status_code == 200
+    data_no_url = response_no_url.get_json()
+    assert 'phishing' in data_no_url
+    phish_no_url = data_no_url['phishing']
+    assert phish_no_url['overall_risk'] == 0
+    assert phish_no_url['overall_level'] == 'Safe'
+    assert phish_no_url['safe_urls'] == 0
+    assert phish_no_url['dangerous_urls'] == 0
+    assert phish_no_url['highest_risk'] == 0
+    assert phish_no_url['reports'] == []
+
+
+def test_predict_security_intelligence_integration(client):
+    """Verifies that the /predict route integrates the security intelligence engine outputs correctly."""
+    response = client.post('/predict', data=dict(
+        sender='scam@deals.com',
+        subject='Urgent account update',
+        message='Go to https://paypa1.com/login and verify your credentials. Also see https://google.com for info.'
+    ), headers={'X-Requested-With': 'XMLHttpRequest'})
+    
+    assert response.status_code == 200
+    data = response.get_json()
+    assert 'security' in data
+    sec = data['security']
+    
+    # Assert output schema fields
+    assert 0 <= sec['security_score'] <= 100
+    assert sec['threat_level'] in ['SAFE', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
+    assert sec['attack_type'] in [
+        "Normal Email", "Marketing Spam", "Spam", "Phishing", 
+        "Credential Theft", "Financial Scam", "Suspicious Link", 
+        "Malicious URL", "Potential Business Email Compromise", "Unknown Threat"
+    ]
+    assert isinstance(sec['summary'], str)
+    assert isinstance(sec['recommendation'], str)
+    assert sec['confidence'].endswith('%')
+    assert sec['priority'] in ['Low', 'Medium', 'High', 'Critical']
+    assert 'risk_breakdown' in sec
+    
+    rb = sec['risk_breakdown']
+    assert 'spam' in rb
+    assert 'phishing' in rb
+    assert 'behavior' in rb
+    assert 'content' in rb
+
+
+def test_predict_trusted_domain_reputation(client):
+    """Verifies that the /predict route returns trusted domain info for URLs."""
+    response = client.post('/predict', data=dict(
+        sender='support@github.com',
+        subject='GitHub Security Alert',
+        message='Please review the security log at https://github.com/login/secure-update'
+    ), headers={'X-Requested-With': 'XMLHttpRequest'})
+    
+    assert response.status_code == 200
+    data = response.get_json()
+    assert 'phishing' in data
+    phish = data['phishing']
+    assert len(phish['reports']) == 1
+    for report in phish['reports']:
+        assert 'trusted_domain' in report
+        td = report['trusted_domain']
+        assert td['trusted'] is True
+        assert td['organization'] == 'GitHub'
+
+
+def test_predict_xai_debug_panel(client):
+    """Verifies that the /predict route generates and caches debug_info, and renders the debug panel when enabled."""
+    from app import app
+    app.config['SHOW_DEBUG_PANEL'] = True
+    
+    response = client.post('/predict', data=dict(
+        sender='satyamkumar@gmail.com',
+        subject='Project Review',
+        message='You can check my repositories and can give your honest opinions and suggestions for the good of my projects. My github link: https://github.com/SatyamKumar-info'
+    ), headers={'X-Requested-With': 'XMLHttpRequest'})
+    
+    assert response.status_code == 200
+    with client.session_transaction() as sess:
+        assert 'last_result' in sess
+        cached = sess['last_result']
+        assert 'debug_info' in cached
+        debug_info = cached['debug_info']
+        assert 'spam_probability' in debug_info
+        assert 'ham_probability' in debug_info
+        assert len(debug_info['top_features']) > 0
+        assert debug_info['potential_false_positive'] == 'Yes'
+        assert debug_info['trusted_domain_status'] == 'Yes'
+        assert debug_info['sender_domain'] == 'gmail.com'
+        assert debug_info['trusted_sender'] == 'Yes'
+        assert debug_info['extracted_urls_count'] == 1
+        assert len(debug_info['detected_urls']) == 1
+        assert len(debug_info['ignored_emails']) == 1
+        
+        # Calibration checks
+        assert 'calibration' in cached
+        cal = cached['calibration']
+        assert cal['original_probability'] > 0.70
+        assert cal['calibrated_probability'] < 0.50
+        assert cal['final_prediction'] == 'ham'
+        assert len(cal['applied_rules']) >= 2
+
+    # Also verify it renders the debug panel card and calibration card in HTML
+    html = response.get_json()['html']
+    assert 'debug-panel-card' in html
+    assert 'Potential False Positive' in html
+    assert 'Developer Debug Panel' in html
+    assert 'confidence-calibration-card' in html
+    assert 'Confidence Calibration' in html
+    assert 'Sender Domain:' in html
+    assert 'Trusted Sender:' in html
+    assert 'Extracted URLs Count:' in html
+    assert 'Detected URLs:' in html
+    assert 'Ignored Email Addresses:' in html
+    assert 'Overall Security Assessment' in html
+    assert 'Positive Trust Signals' in html
+    assert 'Context-Aware Security Engine Rule Trace' in html
+
+
+def test_integration_no_attachment(client):
+    response = client.post('/predict', data={
+        'sender': 'test@example.com',
+        'subject': 'Test',
+        'message': 'Hello'
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert 'attachment' in json_data
+    assert json_data['attachment']['filename'] == ""
+    assert json_data['attachment']['category'] == "None"
+    assert json_data['attachment']['risk_level'] == "Safe"
+    assert json_data['attachment']['recommendation'] == "No attachment."
+    
+    with client.session_transaction() as sess:
+        assert 'last_result' in sess
+        assert sess['last_result']['attachment'] == json_data['attachment']
+
+
+def test_integration_safe_pdf(client):
+    import io
+    response = client.post('/predict', data={
+        'sender': 'test@example.com',
+        'subject': 'Test',
+        'message': 'Hello',
+        'attachment': (io.BytesIO(b"dummy pdf data"), 'invoice.pdf')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert 'attachment' in json_data
+    assert json_data['attachment']['filename'] == "invoice.pdf"
+    assert json_data['attachment']['category'] == "Document"
+    assert json_data['attachment']['risk_score'] == 0
+    assert json_data['attachment']['risk_level'] == "Safe"
+    
+    with client.session_transaction() as sess:
+        assert 'last_result' in sess
+        assert sess['last_result']['attachment']['filename'] == "invoice.pdf"
+
+    # Verify result page receives attachment
+    pred_id = json_data['prediction_id']
+    res_page = client.get(f'/result?id={pred_id}')
+    assert res_page.status_code == 200
+
+
+def test_integration_docx(client):
+    import io
+    response = client.post('/predict', data={
+        'sender': 'test@example.com',
+        'subject': 'Test',
+        'message': 'Hello',
+        'attachment': (io.BytesIO(b"dummy docx data"), 'resume.docx')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == "resume.docx"
+    assert json_data['attachment']['category'] == "Document"
+    assert json_data['attachment']['risk_score'] == 0
+
+
+def test_integration_macro_document(client):
+    import io
+    response = client.post('/predict', data={
+        'sender': 'test@example.com',
+        'subject': 'Test',
+        'message': 'Hello',
+        'attachment': (io.BytesIO(b"dummy xlsm data"), 'budget.xlsm')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == "budget.xlsm"
+    assert json_data['attachment']['category'] == "Document"
+    assert json_data['attachment']['risk_score'] == 80
+    assert json_data['attachment']['risk_level'] == "High"
+
+
+def test_integration_executable(client):
+    import io
+    response = client.post('/predict', data={
+        'sender': 'test@example.com',
+        'subject': 'Test',
+        'message': 'Hello',
+        'attachment': (io.BytesIO(b"dummy exe data"), 'installer.exe')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == "installer.exe"
+    assert json_data['attachment']['category'] == "Executable"
+    assert json_data['attachment']['risk_score'] == 95
+    assert json_data['attachment']['risk_level'] == "Critical"
+
+
+def test_integration_double_extension(client):
+    import io
+    response = client.post('/predict', data={
+        'sender': 'test@example.com',
+        'subject': 'Test',
+        'message': 'Hello',
+        'attachment': (io.BytesIO(b"dummy js data"), 'photo.jpg.js')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == "photo.jpg.js"
+    assert json_data['attachment']['category'] == "Script"
+    assert json_data['attachment']['risk_score'] == 100
+    assert json_data['attachment']['risk_level'] == "Critical"
+    assert "Double extension detected." in json_data['attachment']['reasons']
+
+
+def test_integration_archive(client):
+    import io
+    response = client.post('/predict', data={
+        'sender': 'test@example.com',
+        'subject': 'Test',
+        'message': 'Hello',
+        'attachment': (io.BytesIO(b"dummy zip data"), 'backup.zip')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == "backup.zip"
+    assert json_data['attachment']['category'] == "Archive"
+    assert json_data['attachment']['risk_score'] == 45
+    assert json_data['attachment']['risk_level'] == "Medium"
+
+
+def test_integration_unknown_extension(client):
+    import io
+    response = client.post('/predict', data={
+        'sender': 'test@example.com',
+        'subject': 'Test',
+        'message': 'Hello',
+        'attachment': (io.BytesIO(b"dummy custom data"), 'data.xyz')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == "data.xyz"
+    assert json_data['attachment']['category'] == "Unknown"
+    assert json_data['attachment']['risk_score'] == 25
+    assert json_data['attachment']['risk_level'] == "Low"
+
+
+# --- Separated Upload Architecture Test Suite ---
+
+def test_txt_import(client):
+    """
+    Workflow A: TXT File Import.
+    Should read file contents as email body, set Email Import mode, 
+    and set attachment category to None / filename to empty.
+    """
+    import io
+    response = client.post('/predict', data={
+        'sender': 'importer@test.com',
+        'subject': 'Imported Subject',
+        'file_upload': (io.BytesIO(b"This is the imported text body from txt file."), 'import.txt')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == ""
+    assert json_data['attachment']['category'] == "None"
+    assert json_data['attachment']['recommendation'] == "No attachment."
+    
+    with client.session_transaction() as sess:
+        assert sess['processing_mode'] == 'Email Import'
+        assert "This is the imported text body from txt file." in sess['last_result']['message_text']
+        assert "importer@test.com" in sess['last_result']['message_text']
+        assert sess['last_result']['debug_info']['processing_mode_display'] == 'Imported Email'
+
+
+def test_csv_import(client):
+    """
+    Workflow A: CSV File Import.
+    Should extract body text from the second row/first data record, set Email Import mode,
+    and return 'No attachment.'
+    """
+    import io
+    csv_data = b"label,text\nham,\"This is spam classification body from CSV.\""
+    response = client.post('/predict', data={
+        'sender': 'csv@test.com',
+        'subject': 'CSV Import',
+        'file_upload': (io.BytesIO(csv_data), 'import.csv')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == ""
+    assert json_data['attachment']['category'] == "None"
+    
+    with client.session_transaction() as sess:
+        assert sess['processing_mode'] == 'Email Import'
+        assert "This is spam classification body from CSV." in sess['last_result']['message_text']
+
+
+def test_pdf_attachment(client):
+    """
+    Workflow B: PDF Attachment Mode.
+    Should treat file as attachment, keep manually typed body, run attachment detector,
+    and set Attachment mode.
+    """
+    import io
+    response = client.post('/predict', data={
+        'sender': 'pdf_user@test.com',
+        'subject': 'PDF Attachment',
+        'message': 'Please read the attached invoice.',
+        'attachment': (io.BytesIO(b"%PDF-1.4 ..."), 'invoice.pdf')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == "invoice.pdf"
+    assert json_data['attachment']['category'] == "Document"
+    assert json_data['attachment']['risk_score'] == 0
+    
+    with client.session_transaction() as sess:
+        assert sess['processing_mode'] == 'Attachment'
+        assert "Please read the attached invoice." in sess['last_result']['message_text']
+        assert sess['last_result']['debug_info']['processing_mode_display'] == 'Attachment Analysis'
+
+
+def test_docx_attachment(client):
+    """
+    Workflow B: DOCX Attachment Mode.
+    Should analyze filename only.
+    """
+    import io
+    response = client.post('/predict', data={
+        'sender': 'docx_user@test.com',
+        'subject': 'DOCX Attachment',
+        'message': 'Here is my resume.',
+        'attachment': (io.BytesIO(b"docx file bytes"), 'resume.docx')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == "resume.docx"
+    assert json_data['attachment']['category'] == "Document"
+    assert json_data['attachment']['risk_score'] == 0
+    
+    with client.session_transaction() as sess:
+        assert sess['processing_mode'] == 'Attachment'
+
+
+def test_zip_attachment(client):
+    """
+    Workflow B: ZIP Archive Attachment Mode.
+    """
+    import io
+    response = client.post('/predict', data={
+        'sender': 'zip_user@test.com',
+        'subject': 'ZIP Attachment',
+        'message': 'Here is the source files archive.',
+        'attachment': (io.BytesIO(b"ZIP file bytes"), 'sources.zip')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == "sources.zip"
+    assert json_data['attachment']['category'] == "Archive"
+    assert json_data['attachment']['risk_score'] == 45
+    assert json_data['attachment']['risk_level'] == "Medium"
+
+
+def test_exe_attachment(client):
+    """
+    Workflow B: EXE Executable Attachment Mode.
+    Should trigger high risk flags on attachment analyzer.
+    """
+    import io
+    response = client.post('/predict', data={
+        'sender': 'exe_user@test.com',
+        'subject': 'EXE Attachment',
+        'message': 'Check this software update.',
+        'attachment': (io.BytesIO(b"MZ executable bytes"), 'patch.exe')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == "patch.exe"
+    assert json_data['attachment']['category'] == "Executable"
+    assert json_data['attachment']['risk_score'] == 95
+    assert json_data['attachment']['risk_level'] == "Critical"
+
+
+def test_image_attachment(client):
+    """
+    Workflow B: Image Attachment Mode.
+    """
+    import io
+    response = client.post('/predict', data={
+        'sender': 'img_user@test.com',
+        'subject': 'Image Attachment',
+        'message': 'Look at this picture.',
+        'attachment': (io.BytesIO(b"JPEG bytes"), 'photo.jpg')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == "photo.jpg"
+    assert json_data['attachment']['category'] == "Image"
+    assert json_data['attachment']['risk_score'] == 0
+
+
+def test_empty_body_with_attachment(client):
+    """
+    Verify empty body + attachment doesn't crash or return validation error.
+    """
+    import io
+    response = client.post('/predict', data={
+        'sender': '',
+        'subject': '',
+        'message': '',
+        'attachment': (io.BytesIO(b"dummy pdf bytes"), 'report.pdf')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == "report.pdf"
+    assert json_data['attachment']['category'] == "Document"
+    
+    with client.session_transaction() as sess:
+        assert sess['processing_mode'] == 'Attachment'
+        assert sess['last_result']['message_text'] == ""
+
+
+def test_typed_email_with_attachment(client):
+    """
+    Verify typed email + attachment runs spam model on typed email only,
+    and runs attachment detector on filename.
+    """
+    import io
+    response = client.post('/predict', data={
+        'sender': 'boss@work.com',
+        'subject': 'Action Required',
+        'message': 'Please review the PDF attachment and confirm.',
+        'attachment': (io.BytesIO(b"PDF bytes"), 'review.pdf')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == "review.pdf"
+    
+    with client.session_transaction() as sess:
+        assert sess['processing_mode'] == 'Attachment'
+        # Check that spam input only contains typed message and headers
+        assert "Please review the PDF attachment and confirm." in sess['last_result']['message_text']
+        assert "PDF bytes" not in sess['last_result']['message_text']
+
+
+def test_typed_email_with_csv_import(client):
+    """
+    Verify typed email + CSV resolves to Email Import mode,
+    replacing the email body with CSV content but keeping form headers.
+    """
+    import io
+    csv_data = b"label,text\nham,\"Classify this body instead of the textarea.\""
+    response = client.post('/predict', data={
+        'sender': 'boss@work.com',
+        'subject': 'CSV Import Test',
+        'message': 'This textarea should be replaced.',
+        'file_upload': (io.BytesIO(csv_data), 'import.csv')
+    }, headers={'X-Requested-With': 'XMLHttpRequest'})
+    
+    assert response.status_code == 200
+    json_data = response.get_json()
+    assert json_data['attachment']['filename'] == ""
+    
+    with client.session_transaction() as sess:
+        assert sess['processing_mode'] == 'Email Import'
+        assert "Classify this body instead of the textarea." in sess['last_result']['message_text']
+        assert "This textarea should be replaced." not in sess['last_result']['message_text']
+        assert "boss@work.com" in sess['last_result']['message_text']
+
+
+
+
+
+def test_dynamic_threat_factor_analysis(client):
+    """
+    Verifies that every threat factor dynamically reflects actual analysis results
+    across different email/attachment types.
+    """
+    from app import app
+    app.config['SHOW_DEBUG_PANEL'] = True
+
+    # 1. Normal/Safe email: satyamkumar@gmail.com, Project Review, github link
+    response = client.post('/predict', data=dict(
+        sender='satyamkumar@gmail.com',
+        subject='Project Review',
+        message='You can check my repositories and can give your honest opinions and suggestions for my projects: https://github.com/SatyamKumar-info'
+    ), headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+    json_data = response.get_json()
+    html = json_data['html']
+    # GitHub URL is safe, so links score must be 0 (styled with green None detected)
+    assert '✔ None detected' in html
+    
+    with client.session_transaction() as sess:
+        cached = sess['last_result']
+        threat_scores = cached['threat_scores']
+        assert threat_scores['links'] == 0
+        assert threat_scores['urgency'] == 0
+        assert threat_scores['promo'] == 0
+        assert threat_scores['domain'] == 0
+        assert threat_scores['behavior'] == 0
+        assert threat_scores['attachment'] is None
+        
+        # Threat Factor Trace check
+        debug_info = cached['debug_info']
+        assert 'threat_factor_trace' in debug_info
+        trace = debug_info['threat_factor_trace']
+        assert "Found 0 urgency keywords" in trace['urgency_source']
+        assert trace['promo_keywords'] == []
+        assert "Trusted (gmail.com)" in trace['sender_trust']
+        assert "Highest Risk Score: 0 (Safe)" in trace['url_risk']
+        assert trace['attachment_risk'] == "No attachment"
+        assert trace['behavior_score'] == 0
+
+    # 2. Spam email: contains promo words, urgency words
+    response = client.post('/predict', data=dict(
+        sender='spammer@badtld.xyz',
+        subject='WIN CASH PRIZE IMMEDIATELY',
+        message='ACT NOW to win free cash and claim your prize reward money! Deadline expires fast.'
+    ), headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+    with client.session_transaction() as sess:
+        threat_scores = sess['last_result']['threat_scores']
+        assert threat_scores['urgency'] > 0
+        assert threat_scores['promo'] > 0
+        assert threat_scores['domain'] == 80  # xyz is a suspicious TLD
+        assert threat_scores['behavior'] >= 40  # TLD behavior modifier
+
+    # 3. Phishing email: contains a dangerous URL
+    response = client.post('/predict', data=dict(
+        sender='hacker@phishingsite.com',
+        subject='Important Update',
+        message='Please log in to your account here: http://secure-update-bank.com'
+    ), headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+    with client.session_transaction() as sess:
+        threat_scores = sess['last_result']['threat_scores']
+        assert threat_scores['links'] >= 50  # Risk score mapped from phishing report
+        assert threat_scores['domain'] == 100  # Unknown domain escalates to 100 on malicious indicators
+
+    # 4. Safe Attachment: invoice.pdf
+    import io
+    response = client.post('/predict', data=dict(
+        sender='billing@trusted.com',
+        subject='Monthly Invoice',
+        message='Attached is your monthly billing statement.',
+        attachment=(io.BytesIO(b"PDF data"), 'invoice.pdf')
+    ), headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+    with client.session_transaction() as sess:
+        threat_scores = sess['last_result']['threat_scores']
+        assert threat_scores['attachment'] == 0
+
+    # 5. Dangerous Attachment: payload.exe
+    response = client.post('/predict', data=dict(
+        sender='malicious@hacker.com',
+        subject='Urgent Update',
+        message='Run this update patch immediately.',
+        attachment=(io.BytesIO(b"EXE data"), 'patch.exe')
+    ), headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+    with client.session_transaction() as sess:
+        threat_scores = sess['last_result']['threat_scores']
+        assert threat_scores['attachment'] == 95
